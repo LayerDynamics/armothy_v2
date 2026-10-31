@@ -1,0 +1,4 @@
+
+[submodule "tools/stepscribe-cad"]
+	path = tools/stepscribe-cad
+	url = https://github.com/idris900323/stepscribe-cad.git
