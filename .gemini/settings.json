@@ -13,6 +13,28 @@
         "TMPDIR": "/Users/ryanoboyle/armothy-v2/.armothy-runtime/tmp"
       },
       "timeout": 240000
+    },
+    "konnect": {
+      "command": "/Users/ryanoboyle/armothy-v2/.armothy-runtime/bin/konnect",
+      "args": [
+        "--client",
+        "codex",
+        "--config",
+        "/Users/ryanoboyle/Library/Application Support/konnect/config.toml"
+      ],
+      "cwd": "/Users/ryanoboyle/armothy-v2",
+      "timeout": 120000
+    },
+    "kicad-mcp": {
+      "command": "node",
+      "args": [
+        "/Users/ryanoboyle/armothy-v2/tools/pcb/KiCAD-MCP-Server/dist/index.js"
+      ],
+      "cwd": "/Users/ryanoboyle/armothy-v2/tools/pcb/KiCAD-MCP-Server",
+      "env": {
+        "KICAD_CLI_PATH": "/Applications/KiCad/KiCad.app/Contents/MacOS/kicad-cli"
+      },
+      "timeout": 120000
     }
   }
 }

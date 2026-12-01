@@ -38,4 +38,23 @@ cwd = "/Users/ryanoboyle/armothy-v2"
 enabled = true
 startup_timeout_sec = 60
 tool_timeout_sec = 300
+
+[mcp_servers.konnect]
+command = "/Users/ryanoboyle/armothy-v2/.armothy-runtime/bin/konnect"
+args = ["--client", "codex", "--config", "/Users/ryanoboyle/Library/Application Support/konnect/config.toml"]
+cwd = "/Users/ryanoboyle/armothy-v2"
+enabled = true
+startup_timeout_sec = 20
+tool_timeout_sec = 120
+
+[mcp_servers.kicad-mcp]
+command = "node"
+args = ["/Users/ryanoboyle/armothy-v2/tools/pcb/KiCAD-MCP-Server/dist/index.js"]
+cwd = "/Users/ryanoboyle/armothy-v2/tools/pcb/KiCAD-MCP-Server"
+enabled = true
+startup_timeout_sec = 20
+tool_timeout_sec = 120
+
+[mcp_servers.kicad-mcp.env]
+KICAD_CLI_PATH = "/Applications/KiCad/KiCad.app/Contents/MacOS/kicad-cli"
 # END ARMOTHY TOOLKIT CONFIG

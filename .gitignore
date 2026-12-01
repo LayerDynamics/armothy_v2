@@ -4,6 +4,8 @@ Reference/robots/
 .armothy-runtime/
 Control/web-portal/frontend/node_modules
 Control/esp32/.pio/
+tools/pcb/KiCAD-MCP-Server/
+tools/pcb/Konnect/
 .DS_Store
 __pycache__/
 *.pyc
