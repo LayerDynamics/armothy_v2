@@ -1,0 +1,220 @@
+<?xml version="1.0"?>
+<robot xmlns:xacro="http://www.ros.org/wiki/xacro" name="armothy_ur_coaxial_6dof">
+  <!--
+    Armothy UR-Style Coaxial 6-DOF + Grooved Rack-and-Pinion Gripper URDF/Xacro
+    Synced to verified modular CAD (Armothy - UR Coaxial 6-DOF Modular Complete):
+      - Base plinth + J1 Base Yaw (6:1, Dia 104 mm): Z = 0.000..0.136 m
+      - J2 Shoulder Pitch (16:1, Dia 90 mm): axis +Y at Z = 0.182 m
+      - Upper Arm Link (hollow matte-yellow tube): 0.180 m (J2->J3)
+      - J3 Elbow Pitch (12:1, Dia 78 mm): axis +Y at Z = 0.362 m
+      - Forearm Link (hollow matte-yellow tube): 0.180 m (J3->J4)
+      - J4 Wrist 1 Pitch (4:1, Dia 68 mm): axis +Y at Z = 0.542 m, +/-110 deg
+      - J5 Wrist 2 Yaw (4:1, Dia 66 mm): axis +Z at Y = +0.045 m, Z = 0.595..0.663 m
+      - J6 Wrist 3 Tool Roll (1:1 GT2, Dia 64 mm): axis -Y at Z = 0.706 m
+      - Parallel Jaw Gripper (24BYJ-48 + 12T M1.25 pinion): 0..0.040 m opening
+  -->
+
+  <xacro:property name="j2_z" value="0.182"/>
+  <xacro:property name="upper_arm_len" value="0.180"/>
+  <xacro:property name="forearm_len" value="0.180"/>
+  <xacro:property name="j4_to_j5_y" value="0.045"/>
+  <xacro:property name="j4_to_j5_z" value="0.053"/>
+  <xacro:property name="j5_to_j6_z" value="0.111"/>
+
+  <material name="matte_black"><color rgba="0.13 0.14 0.16 1.0"/></material>
+  <material name="matte_yellow"><color rgba="0.92 0.73 0.09 1.0"/></material>
+
+  <link name="world"/>
+
+  <link name="base_link">
+    <visual>
+      <origin xyz="0 0 0.029" rpy="0 0 0"/>
+      <geometry><box size="0.240 0.160 0.058"/></geometry>
+      <material name="matte_black"/>
+    </visual>
+    <collision>
+      <origin xyz="0 0 0.029" rpy="0 0 0"/>
+      <geometry><box size="0.240 0.160 0.058"/></geometry>
+    </collision>
+    <inertial>
+      <origin xyz="0 0 0.029" rpy="0 0 0"/>
+      <mass value="1.45"/>
+      <inertia ixx="0.004" ixy="0" ixz="0" iyy="0.006" iyz="0" izz="0.008"/>
+    </inertial>
+  </link>
+
+  <joint name="world_to_base" type="fixed">
+    <parent link="world"/>
+    <child link="base_link"/>
+    <origin xyz="0 0 0" rpy="0 0 0"/>
+  </joint>
+
+  <link name="j1_turret_link">
+    <visual>
+      <origin xyz="0 0 0.036" rpy="0 0 0"/>
+      <geometry><cylinder radius="0.052" length="0.072"/></geometry>
+      <material name="matte_black"/>
+    </visual>
+    <inertial>
+      <origin xyz="0 0 0.036" rpy="0 0 0"/>
+      <mass value="0.65"/>
+      <inertia ixx="0.0012" ixy="0" ixz="0" iyy="0.0012" iyz="0" izz="0.0010"/>
+    </inertial>
+  </link>
+
+  <joint name="j1_yaw" type="revolute">
+    <parent link="base_link"/>
+    <child link="j1_turret_link"/>
+    <origin xyz="0 0 0.114" rpy="0 0 0"/>
+    <axis xyz="0 0 1"/>
+    <limit lower="-3.14159" upper="3.14159" effort="2.5" velocity="1.047"/>
+  </joint>
+
+  <link name="j2_upper_arm_link">
+    <visual>
+      <origin xyz="0 0.0585 ${upper_arm_len / 2.0}" rpy="0 0 0"/>
+      <geometry><cylinder radius="0.027" length="${upper_arm_len}"/></geometry>
+      <material name="matte_yellow"/>
+    </visual>
+    <inertial>
+      <origin xyz="0 0.0585 ${upper_arm_len / 2.0}" rpy="0 0 0"/>
+      <mass value="0.55"/>
+      <inertia ixx="0.0018" ixy="0" ixz="0" iyy="0.0018" iyz="0" izz="0.0005"/>
+    </inertial>
+  </link>
+
+  <joint name="j2_pitch" type="revolute">
+    <parent link="j1_turret_link"/>
+    <child link="j2_upper_arm_link"/>
+    <origin xyz="0 0 ${j2_z - 0.114}" rpy="0 0 0"/>
+    <axis xyz="0 1 0"/>
+    <limit lower="-1.5708" upper="1.5708" effort="6.7" velocity="0.785"/>
+  </joint>
+
+  <link name="j3_forearm_link">
+    <visual>
+      <origin xyz="0 -0.0058 ${forearm_len / 2.0}" rpy="0 0 0"/>
+      <geometry><cylinder radius="0.020" length="${forearm_len}"/></geometry>
+      <material name="matte_yellow"/>
+    </visual>
+    <inertial>
+      <origin xyz="0 -0.0058 ${forearm_len / 2.0}" rpy="0 0 0"/>
+      <mass value="0.45"/>
+      <inertia ixx="0.0014" ixy="0" ixz="0" iyy="0.0014" iyz="0" izz="0.0003"/>
+    </inertial>
+  </link>
+
+  <joint name="j3_pitch" type="revolute">
+    <parent link="j2_upper_arm_link"/>
+    <child link="j3_forearm_link"/>
+    <origin xyz="0 0 ${upper_arm_len}" rpy="0 0 0"/>
+    <axis xyz="0 1 0"/>
+    <limit lower="-2.3562" upper="2.3562" effort="5.0" velocity="1.047"/>
+  </joint>
+
+  <link name="j4_wrist1_link">
+    <visual>
+      <origin xyz="0 ${j4_to_j5_y} ${j4_to_j5_z / 2.0}" rpy="0 0 0"/>
+      <geometry><cylinder radius="0.033" length="0.068"/></geometry>
+      <material name="matte_black"/>
+    </visual>
+    <inertial>
+      <origin xyz="0 ${j4_to_j5_y} ${j4_to_j5_z / 2.0}" rpy="0 0 0"/>
+      <mass value="0.35"/>
+      <inertia ixx="0.0005" ixy="0" ixz="0" iyy="0.0005" iyz="0" izz="0.0004"/>
+    </inertial>
+  </link>
+
+  <joint name="j4_pitch" type="revolute">
+    <parent link="j3_forearm_link"/>
+    <child link="j4_wrist1_link"/>
+    <origin xyz="0 0 ${forearm_len}" rpy="0 0 0"/>
+    <axis xyz="0 1 0"/>
+    <limit lower="-1.9199" upper="1.9199" effort="1.6" velocity="1.571"/>
+  </joint>
+
+  <link name="j5_wrist2_link">
+    <visual>
+      <origin xyz="0 0 ${j5_to_j6_z / 2.0}" rpy="1.5708 0 0"/>
+      <geometry><cylinder radius="0.032" length="0.077"/></geometry>
+      <material name="matte_black"/>
+    </visual>
+    <inertial>
+      <origin xyz="0 0 ${j5_to_j6_z / 2.0}" rpy="0 0 0"/>
+      <mass value="0.30"/>
+      <inertia ixx="0.0004" ixy="0" ixz="0" iyy="0.0004" iyz="0" izz="0.0003"/>
+    </inertial>
+  </link>
+
+  <joint name="j5_yaw" type="revolute">
+    <parent link="j4_wrist1_link"/>
+    <child link="j5_wrist2_link"/>
+    <origin xyz="0 ${j4_to_j5_y} ${j4_to_j5_z}" rpy="0 0 0"/>
+    <axis xyz="0 0 1"/>
+    <limit lower="-3.14159" upper="3.14159" effort="1.4" velocity="1.571"/>
+  </joint>
+
+  <link name="j6_tool_flange_link">
+    <visual>
+      <origin xyz="0 -0.025 0" rpy="1.5708 0 0"/>
+      <geometry><cylinder radius="0.032" length="0.042"/></geometry>
+      <material name="matte_black"/>
+    </visual>
+    <inertial>
+      <origin xyz="0 -0.025 0" rpy="0 0 0"/>
+      <mass value="0.16"/>
+      <inertia ixx="0.0001" ixy="0" ixz="0" iyy="0.0001" iyz="0" izz="0.0001"/>
+    </inertial>
+  </link>
+
+  <joint name="j6_roll" type="revolute">
+    <parent link="j5_wrist2_link"/>
+    <child link="j6_tool_flange_link"/>
+    <origin xyz="0 -0.050 ${j5_to_j6_z}" rpy="0 0 0"/>
+    <axis xyz="0 -1 0"/>
+    <limit lower="-3.14159" upper="3.14159" effort="0.4" velocity="3.142"/>
+  </joint>
+
+  <link name="gripper_left_jaw_link">
+    <visual>
+      <origin xyz="-0.0235 -0.072 0" rpy="0 0 0"/>
+      <geometry><box size="0.007 0.048 0.016"/></geometry>
+      <material name="matte_yellow"/>
+    </visual>
+    <inertial>
+      <origin xyz="-0.0235 -0.072 0" rpy="0 0 0"/>
+      <mass value="0.02"/>
+      <inertia ixx="0.00001" ixy="0" ixz="0" iyy="0.00001" iyz="0" izz="0.00001"/>
+    </inertial>
+  </link>
+
+  <joint name="gripper_left_jaw" type="prismatic">
+    <parent link="j6_tool_flange_link"/>
+    <child link="gripper_left_jaw_link"/>
+    <origin xyz="0 0 0" rpy="0 0 0"/>
+    <axis xyz="1 0 0"/>
+    <limit lower="0.0" upper="0.0195" effort="8.0" velocity="0.025"/>
+  </joint>
+
+  <link name="gripper_right_jaw_link">
+    <visual>
+      <origin xyz="0.0235 -0.072 0" rpy="0 0 0"/>
+      <geometry><box size="0.007 0.048 0.016"/></geometry>
+      <material name="matte_yellow"/>
+    </visual>
+    <inertial>
+      <origin xyz="0.0235 -0.072 0" rpy="0 0 0"/>
+      <mass value="0.02"/>
+      <inertia ixx="0.00001" ixy="0" ixz="0" iyy="0.00001" iyz="0" izz="0.00001"/>
+    </inertial>
+  </link>
+
+  <joint name="gripper_right_jaw" type="prismatic">
+    <parent link="j6_tool_flange_link"/>
+    <child link="gripper_right_jaw_link"/>
+    <origin xyz="0 0 0" rpy="0 0 0"/>
+    <axis xyz="-1 0 0"/>
+    <limit lower="0.0" upper="0.0195" effort="8.0" velocity="0.025"/>
+    <mimic joint="gripper_left_jaw" multiplier="1.0" offset="0.0"/>
+  </joint>
+</robot>

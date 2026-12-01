@@ -1,0 +1,41 @@
+# BEGIN ARMOTHY MANAGED CONFIG
+sandbox_mode = "workspace-write"
+
+[sandbox_workspace_write]
+exclude_tmpdir_env_var = true
+exclude_slash_tmp = true
+
+[shell_environment_policy.set]
+TMPDIR = "/Users/ryanoboyle/armothy-v2/.armothy-runtime/tmp"
+TEMP = "/Users/ryanoboyle/armothy-v2/.armothy-runtime/tmp"
+TMP = "/Users/ryanoboyle/armothy-v2/.armothy-runtime/tmp"
+TMPPREFIX = "/Users/ryanoboyle/armothy-v2/.armothy-runtime/tmp/zsh"
+PYTHONDONTWRITEBYTECODE = "1"
+
+# The raw server is an internal transport, not an unguarded agent tool.
+[mcp_servers.fusion-native]
+enabled = false
+
+[mcp_servers.fusion-reliable]
+command = "/Users/ryanoboyle/armothy-v2/.armothy-runtime/venv/bin/python"
+args = ["-B", "/Users/ryanoboyle/armothy-v2/plugins/armothy/server.py"]
+cwd = "/Users/ryanoboyle/armothy-v2"
+enabled = true
+startup_timeout_sec = 20
+tool_timeout_sec = 240
+
+[mcp_servers.fusion-reliable.env]
+FUSION_MCP_URL = "http://127.0.0.1:27182/mcp"
+PYTHONDONTWRITEBYTECODE = "1"
+TMPDIR = "/Users/ryanoboyle/armothy-v2/.armothy-runtime/tmp"
+# END ARMOTHY MANAGED CONFIG
+
+# BEGIN ARMOTHY TOOLKIT CONFIG
+[mcp_servers.stltosolid]
+command = "/Users/ryanoboyle/armothy-v2/.armothy-runtime/venv/bin/python"
+args = ["-B", "/Users/ryanoboyle/armothy-v2/plugins/armothy/stltosolid_launch.py"]
+cwd = "/Users/ryanoboyle/armothy-v2"
+enabled = true
+startup_timeout_sec = 60
+tool_timeout_sec = 300
+# END ARMOTHY TOOLKIT CONFIG

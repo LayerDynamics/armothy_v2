@@ -1,0 +1,17 @@
+{
+  "hooks": {
+    "PreToolUse": [
+      {
+        "matcher": "*",
+        "hooks": [
+          {
+            "type": "command",
+            "command": "python3 -B \"/Users/ryanoboyle/armothy-v2/plugins/armothy/hooks/repo_guard.py\"",
+            "timeout": 10,
+            "statusMessage": "Enforcing Armothy repository paths"
+          }
+        ]
+      }
+    ]
+  }
+}

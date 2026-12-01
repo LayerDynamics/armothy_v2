@@ -1,0 +1,18 @@
+{
+  "mcpServers": {
+    "fusion-reliable": {
+      "command": "/Users/ryanoboyle/armothy-v2/.armothy-runtime/venv/bin/python",
+      "args": [
+        "-B",
+        "/Users/ryanoboyle/armothy-v2/plugins/armothy/server.py"
+      ],
+      "cwd": "/Users/ryanoboyle/armothy-v2",
+      "env": {
+        "FUSION_MCP_URL": "http://127.0.0.1:27182/mcp",
+        "PYTHONDONTWRITEBYTECODE": "1",
+        "TMPDIR": "/Users/ryanoboyle/armothy-v2/.armothy-runtime/tmp"
+      },
+      "timeout": 240000
+    }
+  }
+}

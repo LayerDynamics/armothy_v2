@@ -1,0 +1,147 @@
+<mujoco model="armothy_ur_coaxial_workbench">
+  <compiler angle="radian" coordinate="local" inertiafromgeom="true"/>
+  <option timestep="0.002" gravity="0 0 -9.81" integrator="RK4"/>
+
+  <visual>
+    <global offwidth="640" offheight="480"/>
+    <headlight diffuse="0.7 0.7 0.7" ambient="0.35 0.35 0.35" specular="0.2 0.2 0.2"/>
+  </visual>
+
+  <default>
+    <joint limited="true" damping="0.30" armature="0.015"/>
+    <geom friction="0.9 0.01 0.001" rgba="0.14 0.15 0.17 1"/>
+  </default>
+
+  <asset>
+    <texture name="grid" type="2d" builtin="checker" rgb1="0.14 0.16 0.20" rgb2="0.19 0.22 0.27" width="512" height="512"/>
+    <material name="floor_mat" texture="grid" texrepeat="12 12" reflectance="0.08"/>
+    <material name="table_mat" rgba="0.22 0.24 0.28 1" roughness="0.6"/>
+    <material name="matte_black" rgba="0.13 0.14 0.16 1" roughness="0.5"/>
+    <material name="matte_yellow" rgba="0.92 0.73 0.09 1" roughness="0.4"/>
+    <material name="tray_mat" rgba="0.18 0.35 0.55 1"/>
+    <material name="block_red" rgba="0.88 0.22 0.20 1"/>
+    <material name="block_green" rgba="0.18 0.75 0.38 1"/>
+    <material name="block_blue" rgba="0.20 0.52 0.92 1"/>
+  </asset>
+
+  <worldbody>
+    <light pos="0.7 -0.9 1.6" dir="-0.4 0.5 -1.0" diffuse="0.95 0.95 0.95" castshadow="true"/>
+    <light pos="-0.8 0.6 1.2" dir="0.5 -0.4 -0.8" diffuse="0.45 0.45 0.50"/>
+
+    <!-- Presentation & LeRobot Recording Cameras -->
+    <camera name="hero_cam" pos="0.72 -0.78 0.66" xyaxes="0.73 0.68 0 -0.25 0.27 0.93" fovy="44"/>
+    <camera name="overhead_cam" pos="0.0 -0.22 0.98" xyaxes="1 0 0 0 1 0" fovy="52"/>
+
+    <geom name="floor" type="plane" size="2 2 0.05" material="floor_mat"/>
+    <geom name="workbench_top" type="box" size="0.45 0.35 0.01" pos="0 -0.18 -0.01" material="table_mat"/>
+    <geom name="target_tray" type="box" size="0.08 0.06 0.004" pos="0.22 -0.24 0.004" material="tray_mat"/>
+
+    <!-- Graspable Pick-and-Place Objects (Vials / Blocks) -->
+    <body name="vial_red" pos="-0.16 -0.24 0.025">
+      <freejoint name="vial_red_free"/>
+      <geom name="vial_red_geom" type="cylinder" size="0.014 0.025" mass="0.035" material="block_red"/>
+    </body>
+    <body name="vial_green" pos="-0.06 -0.28 0.025">
+      <freejoint name="vial_green_free"/>
+      <geom name="vial_green_geom" type="cylinder" size="0.014 0.025" mass="0.035" material="block_green"/>
+    </body>
+    <body name="vial_blue" pos="0.04 -0.26 0.025">
+      <freejoint name="vial_blue_free"/>
+      <geom name="vial_blue_geom" type="cylinder" size="0.014 0.025" mass="0.035" material="block_blue"/>
+    </body>
+
+    <!-- Armothy UR Coaxial 6-DOF + Grooved Parallel Jaw Gripper -->
+    <body name="base_link" pos="0 0 0">
+      <geom name="base_plinth" type="box" size="0.120 0.080 0.029" pos="0 0 0.029" mass="1.45" material="matte_black"/>
+      <geom name="base_accent" type="cylinder" size="0.054 0.003" pos="0 0 0.060" mass="0.02" material="matte_yellow"/>
+      <geom name="j1_stat_drum" type="cylinder" size="0.052 0.027" pos="0 0 0.085" mass="0.35" material="matte_black"/>
+
+      <!-- J1: Base Yaw (6:1, +/-180 deg) -->
+      <body name="j1_turret" pos="0 0 0.114">
+        <joint name="j1_yaw" type="hinge" axis="0 0 1" range="-3.14159 3.14159"/>
+        <geom name="j1_rot_drum" type="cylinder" size="0.052 0.011" pos="0 0 0.011" mass="0.30" material="matte_black"/>
+        <geom name="j2_stat_drum" type="cylinder" size="0.045 0.036" pos="0 -0.008 0.068" euler="1.5708 0 0" mass="0.45" material="matte_black"/>
+        <geom name="j2_cap_l" type="cylinder" size="0.045 0.003" pos="0 -0.047 0.068" euler="1.5708 0 0" mass="0.03" material="matte_yellow"/>
+
+        <!-- J2: Shoulder Pitch (16:1, +/-90 deg, Z=0.182 m) -->
+        <body name="j2_upper_arm" pos="0 0 0.068">
+          <joint name="j2_pitch" type="hinge" axis="0 1 0" range="-1.5708 1.5708" damping="0.55" armature="0.06"/>
+          <geom name="j2_rot_drum" type="cylinder" size="0.045 0.0285" pos="0 0.0585 0" euler="1.5708 0 0" mass="0.30" material="matte_black"/>
+          <geom name="j2_cap_r" type="cylinder" size="0.045 0.003" pos="0 0.090 0" euler="1.5708 0 0" mass="0.03" material="matte_yellow"/>
+          <geom name="upper_arm_tube" type="cylinder" size="0.027 0.045" pos="0 0.0585 0.090" mass="0.25" material="matte_yellow"/>
+          <geom name="j3_stat_drum" type="cylinder" size="0.039 0.0355" pos="0 0.0525 0.180" euler="1.5708 0 0" mass="0.35" material="matte_black"/>
+          <geom name="j3_cap_r" type="cylinder" size="0.039 0.003" pos="0 0.091 0.180" euler="1.5708 0 0" mass="0.02" material="matte_yellow"/>
+
+          <!-- J3: Elbow Pitch (12:1, +/-135 deg, J2->J3 = 0.180 m) -->
+          <body name="j3_forearm" pos="0 0 0.180">
+            <joint name="j3_pitch" type="hinge" axis="0 1 0" range="-2.3562 2.3562" damping="0.45" armature="0.04"/>
+            <geom name="j3_rot_drum" type="cylinder" size="0.039 0.0215" pos="0 -0.0065 0" euler="1.5708 0 0" mass="0.25" material="matte_black"/>
+            <geom name="j3_cap_l" type="cylinder" size="0.039 0.003" pos="0 -0.031 0" euler="1.5708 0 0" mass="0.02" material="matte_yellow"/>
+            <geom name="forearm_tube" type="cylinder" size="0.020 0.048" pos="0 -0.0058 0.090" mass="0.18" material="matte_yellow"/>
+            <geom name="j4_stat_drum" type="cylinder" size="0.034 0.029" pos="0 -0.009 0.180" euler="1.5708 0 0" mass="0.30" material="matte_black"/>
+            <geom name="j4_cap_l" type="cylinder" size="0.034 0.003" pos="0 -0.041 0.180" euler="1.5708 0 0" mass="0.02" material="matte_yellow"/>
+
+            <!-- J4: Wrist 1 Pitch (4:1, +/-110 deg, J3->J4 = 0.180 m) -->
+            <body name="j4_wrist1" pos="0 0 0.180">
+              <joint name="j4_pitch" type="hinge" axis="0 1 0" range="-1.9199 1.9199" damping="0.25"/>
+              <geom name="j4_rot_drum" type="cylinder" size="0.034 0.023" pos="0 0.045 0" euler="1.5708 0 0" mass="0.20" material="matte_black"/>
+              <geom name="j4_cap_r" type="cylinder" size="0.034 0.003" pos="0 0.071 0" euler="1.5708 0 0" mass="0.02" material="matte_yellow"/>
+              <geom name="j5_stat_drum" type="cylinder" size="0.033 0.034" pos="0 0.045 0.087" mass="0.25" material="matte_black"/>
+
+              <!-- J5: Wrist 2 Yaw (4:1, +/-180 deg) -->
+              <body name="j5_wrist2" pos="0 0.045 0.121">
+                <joint name="j5_yaw" type="hinge" axis="0 0 1" range="-3.14159 3.14159" damping="0.20"/>
+                <geom name="j5_rot_drum" type="cylinder" size="0.033 0.018" pos="0 0 0.018" mass="0.14" material="matte_black"/>
+                <geom name="j6_stat_drum" type="cylinder" size="0.032 0.044" pos="0 -0.003 0.065" euler="1.5708 0 0" mass="0.28" material="matte_black"/>
+                <geom name="j6_cap_r" type="cylinder" size="0.032 0.003" pos="0 0.044 0.065" euler="1.5708 0 0" mass="0.02" material="matte_yellow"/>
+
+                <!-- J6: Wrist 3 Tool Roll (1:1 GT2, +/-180 deg) + Wrist Camera + Parallel Jaw Gripper -->
+                <body name="j6_tool" pos="0 -0.050 0.065">
+                  <joint name="j6_roll" type="hinge" axis="0 -1 0" range="-3.14159 3.14159" damping="0.10"/>
+                  <camera name="wrist_cam" pos="0 -0.035 0.042" xyaxes="1 0 0 0 0 1" fovy="65"/>
+                  <geom name="j6_flange" type="cylinder" size="0.032 0.0035" pos="0 -0.0035 0" euler="1.5708 0 0" mass="0.04" material="matte_yellow"/>
+                  <geom name="gripper_body" type="cylinder" size="0.032 0.0175" pos="0 -0.0245 0" euler="1.5708 0 0" mass="0.12" material="matte_black"/>
+                  <site name="tcp_site" pos="0 -0.088 0" size="0.006" rgba="0.1 0.9 0.2 1"/>
+
+                  <body name="gripper_jaw_left" pos="0 0 0">
+                    <joint name="grip_left" type="slide" axis="1 0 0" range="0 0.0195" damping="1.0"/>
+                    <geom name="jaw_l" type="box" size="0.0035 0.024 0.008" pos="-0.0235 -0.070 0" mass="0.02" material="matte_yellow"/>
+                  </body>
+                  <body name="gripper_jaw_right" pos="0 0 0">
+                    <joint name="grip_right" type="slide" axis="-1 0 0" range="0 0.0195" damping="1.0"/>
+                    <geom name="jaw_r" type="box" size="0.0035 0.024 0.008" pos="0.0235 -0.070 0" mass="0.02" material="matte_yellow"/>
+                  </body>
+                </body>
+              </body>
+            </body>
+          </body>
+        </body>
+      </body>
+    </body>
+  </worldbody>
+
+  <equality>
+    <joint joint1="grip_left" joint2="grip_right" polycoef="0 1 0 0 0"/>
+  </equality>
+
+  <actuator>
+    <position name="j1_pos" joint="j1_yaw" kp="45" kv="4.5" ctrlrange="-3.14159 3.14159" forcerange="-2.5 2.5"/>
+    <position name="j2_pos" joint="j2_pitch" kp="90" kv="9.0" ctrlrange="-1.5708 1.5708" forcerange="-6.7 6.7"/>
+    <position name="j3_pos" joint="j3_pitch" kp="70" kv="7.0" ctrlrange="-2.3562 2.3562" forcerange="-5.0 5.0"/>
+    <position name="j4_pos" joint="j4_pitch" kp="30" kv="3.0" ctrlrange="-1.9199 1.9199" forcerange="-1.6 1.6"/>
+    <position name="j5_pos" joint="j5_yaw" kp="25" kv="2.5" ctrlrange="-3.14159 3.14159" forcerange="-1.4 1.4"/>
+    <position name="j6_pos" joint="j6_roll" kp="15" kv="1.5" ctrlrange="-3.14159 3.14159" forcerange="-0.5 0.5"/>
+    <position name="grip_l_pos" joint="grip_left" kp="40" kv="4.0" ctrlrange="0 0.0195" forcerange="-8 8"/>
+    <position name="grip_r_pos" joint="grip_right" kp="40" kv="4.0" ctrlrange="0 0.0195" forcerange="-8 8"/>
+  </actuator>
+
+  <sensor>
+    <jointpos name="j1_q" joint="j1_yaw"/>
+    <jointpos name="j2_q" joint="j2_pitch"/>
+    <jointpos name="j3_q" joint="j3_pitch"/>
+    <jointpos name="j4_q" joint="j4_pitch"/>
+    <jointpos name="j5_q" joint="j5_yaw"/>
+    <jointpos name="j6_q" joint="j6_roll"/>
+    <framepos name="tcp_pos" objtype="site" objname="tcp_site"/>
+  </sensor>
+</mujoco>

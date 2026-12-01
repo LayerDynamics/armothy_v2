@@ -1,0 +1,54 @@
+<mujoco model="armothy_j1_j2">
+  <compiler angle="radian" coordinate="local" inertiafromgeom="true"/>
+  <option timestep="0.002" gravity="0 0 -9.81" integrator="RK4"/>
+
+  <default>
+    <joint limited="true" damping="0.35" armature="0.02"/>
+    <geom friction="0.8 0.01 0.001" rgba="0.72 0.75 0.78 1"/>
+  </default>
+
+  <asset>
+    <texture name="grid" type="2d" builtin="checker" rgb1="0.18 0.20 0.24" rgb2="0.24 0.27 0.32" width="512" height="512"/>
+    <material name="floor_mat" texture="grid" texrepeat="12 12" reflectance="0.1"/>
+    <material name="base_mat" rgba="0.20 0.22 0.25 1"/>
+    <material name="turret_mat" rgba="0.16 0.45 0.78 1"/>
+    <material name="arm_mat" rgba="0.88 0.42 0.14 1"/>
+  </asset>
+
+  <worldbody>
+    <light pos="0.6 -0.8 1.4" dir="-0.4 0.5 -1.0" diffuse="0.9 0.9 0.9"/>
+    <geom name="floor" type="plane" size="2 2 0.05" material="floor_mat"/>
+
+    <!-- Fixed base pedestal -->
+    <body name="base_link" pos="0 0 0">
+      <geom name="base_pedestal" type="cylinder" size="0.085 0.030" pos="0 0 0.030" mass="0.80" material="base_mat"/>
+
+      <!-- J1: Base yaw (+/-180 deg, 6:1 spur gear) -->
+      <body name="j1_turret" pos="0 0 0.060">
+        <joint name="j1_yaw" type="hinge" axis="0 0 1" range="-3.14159 3.14159" damping="0.25" armature="0.015"/>
+        <geom name="turret_housing" type="cylinder" size="0.065 0.030" pos="0 0 0.030" mass="0.45" material="turret_mat"/>
+
+        <!-- J2: Shoulder pitch (+/-90 deg from upright +Z, 16:1 spur+GT2 belt) -->
+        <body name="j2_upper_arm" pos="0 0 0.060">
+          <joint name="j2_pitch" type="hinge" axis="0 1 0" range="-1.57080 1.57080" damping="0.55" armature="0.06"/>
+          <geom name="upper_arm_link" type="capsule" fromto="0 0 0 0 0 0.180" size="0.022" mass="0.45" material="arm_mat"/>
+          <site name="j3_mount_site" pos="0 0 0.180" size="0.010" rgba="0.1 0.9 0.2 1"/>
+        </body>
+      </body>
+    </body>
+  </worldbody>
+
+  <actuator>
+    <!-- Position servos approximating 1/16 microstepped NEMA 17 + 6:1 / 16:1 reduction -->
+    <position name="j1_pos" joint="j1_yaw" kp="45" kv="4.5" ctrlrange="-3.14159 3.14159" forcerange="-2.2 2.2"/>
+    <position name="j2_pos" joint="j2_pitch" kp="90" kv="9.0" ctrlrange="-1.57080 1.57080" forcerange="-5.5 5.5"/>
+  </actuator>
+
+  <sensor>
+    <jointpos name="j1_q" joint="j1_yaw"/>
+    <jointpos name="j2_q" joint="j2_pitch"/>
+    <jointvel name="j1_qd" joint="j1_yaw"/>
+    <jointvel name="j2_qd" joint="j2_pitch"/>
+    <framepos name="j3_mount_pos" objtype="site" objname="j3_mount_site"/>
+  </sensor>
+</mujoco>

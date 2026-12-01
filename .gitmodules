@@ -2,3 +2,45 @@
 [submodule "tools/stepscribe-cad"]
 	path = tools/stepscribe-cad
 	url = https://github.com/idris900323/stepscribe-cad.git
+[submodule "tools/fusion2urdf"]
+	path = tools/fusion2urdf
+	url = https://github.com/syuntoku14/fusion2urdf.git
+[submodule "tools/CustomThreads"]
+	path = tools/CustomThreads
+	url = https://github.com/BalzGuenat/CustomThreads.git
+[submodule "tools/Fusion-360-FDM-threads"]
+	path = tools/Fusion-360-FDM-threads
+	url = https://github.com/dans98/Fusion-360-FDM-threads.git
+[submodule "tools/fusion2urdf-ros2"]
+	path = tools/fusion2urdf-ros2
+	url = https://github.com/dheena2k2/fusion2urdf-ros2.git
+[submodule "tools/Fusion360PrinterMaterials"]
+	path = tools/Fusion360PrinterMaterials
+	url = https://github.com/ravengraves/Fusion360PrinterMaterials.git
+[submodule "tools/Fusion360-Scripts"]
+	path = tools/Fusion360-Scripts
+	url = https://github.com/amandaghassaei/Fusion360-Scripts.git
+[submodule "tools/Fusion360"]
+	path = tools/Fusion360
+	url = https://github.com/ACDC4Robot/Fusion360.git
+[submodule "tools/360FusionNeRF"]
+	path = tools/360FusionNeRF
+	url = https://github.com/MetaSLAM/360FusionNeRF.git
+[submodule "tools/Fusion360DevTools"]
+	path = tools/Fusion360DevTools
+	url = https://github.com/AutodeskFusion360/Fusion360DevTools.git
+[submodule "tools/assembly-guide"]
+	path = tools/assembly-guide
+	url = https://github.com/AverageArc/assembly-guide.git
+[submodule "tools/Fusion360CaptiveJointAddin"]
+	path = tools/Fusion360CaptiveJointAddin
+	url = https://github.com/sirusdv/Fusion360CaptiveJointAddin.git
+[submodule "tools/cycloidal-gears"]
+	path = tools/cycloidal-gears
+	url = https://github.com/olearyf/cycloidal-gears.git
+[submodule "tools/stlToSolid"]
+	path = tools/stlToSolid
+	url = https://github.com/Crypto69/stlToSolid.git
+[submodule "tools/ChangeComparer_Python"]
+	path = tools/ChangeComparer_Python
+	url = https://github.com/AutodeskFusion360/ChangeComparer_Python.git

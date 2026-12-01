@@ -1,0 +1,5 @@
+{
+  "hooks": {
+    "PreToolUse": [{"matcher": "*", "hooks": [{"type": "command", "command": "python3 -B ${PLUGIN_ROOT}/hooks/repo_guard.py", "timeout": 10, "statusMessage": "Enforcing Armothy repository paths"}]}]
+  }
+}

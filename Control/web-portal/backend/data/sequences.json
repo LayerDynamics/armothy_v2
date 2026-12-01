@@ -1,0 +1,28 @@
+{
+  "pick_demo": [
+    {
+      "j1_deg": 0.0,
+      "j2_deg": 0.0,
+      "speed_scale": 0.6,
+      "dwell_s": 0.4
+    },
+    {
+      "j1_deg": 35.0,
+      "j2_deg": 25.0,
+      "speed_scale": 0.6,
+      "dwell_s": 0.5
+    },
+    {
+      "j1_deg": -35.0,
+      "j2_deg": 20.0,
+      "speed_scale": 0.6,
+      "dwell_s": 0.5
+    },
+    {
+      "j1_deg": 0.0,
+      "j2_deg": 0.0,
+      "speed_scale": 0.6,
+      "dwell_s": 0.5
+    }
+  ]
+}

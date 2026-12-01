@@ -1,0 +1,14 @@
+name: Current CAD and print package
+on:
+  push:
+  pull_request:
+jobs:
+  check-current:
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-python@v5
+        with:
+          python-version: '3.12'
+      - run: python3 -m unittest discover -s tools/tests -p 'test_fusion_release_gate.py'
+      - run: python3 tools/check_current.py

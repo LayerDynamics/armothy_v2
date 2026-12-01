@@ -1,0 +1,423 @@
+{
+  "fusion_document": "Armothy - UR Coaxial 6-DOF All-Internal Complete",
+  "source_native_export": "../../CAD/UR_Coaxial/Armothy_UR_Coaxial_Modular_Full_6DOF.f3d",
+  "source_geometry_validated": true,
+  "physical_fit_verified": false,
+  "printer": "Bambu P1S, 0.4 mm nozzle",
+  "settings": {
+    "walls": 3,
+    "top_layers": 3,
+    "bottom_layers": 3,
+    "infill_percent": 15,
+    "infill_pattern": "gyroid",
+    "brim_width_mm": 5,
+    "brim_gap_mm": 0.1
+  },
+  "part_pool": "../../CAD/UR_Coaxial/parts",
+  "unique_part_files": 47,
+  "total_printed_pieces": 64,
+  "groups": [
+    {
+      "plate_group": "Plate_A_Matte_Black_Structural_Drums_and_Plinth",
+      "filament": "Matte Black PLA/PETG",
+      "parts": [
+        "base_bottom_plate",
+        "base_plinth_and_j1_housing",
+        "j1_rotating_turret_and_j2_drum",
+        "j2_rotating_drum",
+        "j3_stationary_drum",
+        "j3_rotating_drum",
+        "j4_stationary_drum",
+        "j4_rotating_and_j5_drum",
+        "j5_rotating_and_j6_drum",
+        "gripper_housing",
+        "gripper_front_faceplate"
+      ],
+      "release_status": "ready_for_orca_step_slicing"
+    },
+    {
+      "plate_group": "Plate_B_Matte_Yellow_Tubes_Caps_and_Jaws",
+      "filament": "Matte Yellow PLA/PETG",
+      "parts": [
+        "base_turret_accent_ring",
+        "j2_left_end_cap",
+        "j2_right_end_cap",
+        "upper_arm_tube",
+        "j3_right_end_cap",
+        "j3_left_end_cap",
+        "forearm_tube",
+        "j4_left_end_cap",
+        "j4_right_end_cap",
+        "j6_rear_end_cap",
+        "j6_tool_flange",
+        "gripper_rack_and_jaw_left",
+        "gripper_rack_and_jaw_right"
+      ],
+      "release_status": "ready_for_orca_step_slicing"
+    },
+    {
+      "plate_group": "Plate_C_Precision_Planetary_Gears_Carriers_and_Internal_Encoders",
+      "filament": "Dark Slate PETG/PLA+ (0.16 mm layer height recommended)",
+      "parts": [
+        "j1_sun_gear_12t_m1",
+        "j1_planet_gear_24t_m1",
+        "j1_encoder_disk_96slot",
+        "j2_s1_sun_gear_18t_m125",
+        "j2_planet_gear_18t_m125",
+        "j2_s1_carrier_and_s2_sun_18t",
+        "j2_s2_output_carrier",
+        "j2_encoder_disk_96slot",
+        "j3_s1_sun_gear_20t_m1",
+        "j3_s1_planet_gear_20t_m1",
+        "j3_s1_carrier_and_s2_sun_30t",
+        "j3_s2_planet_gear_15t_m1",
+        "j3_s2_output_carrier",
+        "j3_encoder_disk_96slot",
+        "j4_sun_gear_18t_m1",
+        "j4_planet_gear_18t_m1",
+        "j4_output_carrier",
+        "j5_gt2_sun_gear_18t_m1",
+        "j5_output_carrier",
+        "gripper_pinion_12t_m125",
+        "j4_encoder_disk_96slot",
+        "j5_encoder_disk_96slot",
+        "j6_encoder_disk_96slot"
+      ],
+      "release_status": "ready_for_orca_step_slicing"
+    }
+  ],
+  "step_by_part": {
+    "base_bottom_plate": {
+      "file": "../../CAD/UR_Coaxial/parts/base_j1/base_bottom_plate.step",
+      "quantity": 1,
+      "filament_group": "matte_black",
+      "sha256": "9b899e47af534f9beafc9eff2e3837bc5bbbbc78d13fe8c0aae4c5243c658dc8"
+    },
+    "base_plinth_and_j1_housing": {
+      "file": "../../CAD/UR_Coaxial/parts/base_j1/base_plinth_and_j1_housing.step",
+      "quantity": 1,
+      "filament_group": "matte_black",
+      "sha256": "3cafd0695a3ec81437ecf393c37abc66ba589305353cdd1cc9b63207c0ba992e"
+    },
+    "base_turret_accent_ring": {
+      "file": "../../CAD/UR_Coaxial/parts/base_j1/base_turret_accent_ring.step",
+      "quantity": 1,
+      "filament_group": "matte_yellow",
+      "sha256": "8eb82ecb35ace9a9d12b9dbf9e2c3e2a4fd4037857ce122d079f8d42f718215d"
+    },
+    "j1_sun_gear_12t_m1": {
+      "file": "../../CAD/UR_Coaxial/parts/base_j1/j1_sun_gear_12t_m1.step",
+      "quantity": 1,
+      "filament_group": "precision_gears",
+      "sha256": "797e28f41e18e804429f8cc4d2a7a977600b3051d0b62beac202aefca340049b"
+    },
+    "j1_planet_gear_24t_m1": {
+      "file": "../../CAD/UR_Coaxial/parts/base_j1/j1_planet_gear_24t_m1.step",
+      "quantity": 3,
+      "filament_group": "precision_gears",
+      "sha256": "00694ae4167be40eb939588607f5258a496554f84c17a5c2616ac5c09338e228"
+    },
+    "j1_rotating_turret_and_j2_drum": {
+      "file": "../../CAD/UR_Coaxial/parts/base_j1/j1_rotating_turret_and_j2_drum.step",
+      "quantity": 1,
+      "filament_group": "matte_black",
+      "sha256": "5bc5acbf59524e4fa6d11e72b18c0dd1fa1ce6420be81020cc8b9db10d1624fb"
+    },
+    "j1_encoder_disk_96slot": {
+      "file": "../../CAD/UR_Coaxial/parts/base_j1/j1_encoder_disk_96slot.step",
+      "quantity": 1,
+      "filament_group": "precision_gears",
+      "sha256": "b21f690e7b949d3859bb1ddb17a48fed61061378f32e7223d2e9c031552e9370"
+    },
+    "j2_left_end_cap": {
+      "file": "../../CAD/UR_Coaxial/parts/j2_shoulder/j2_left_end_cap.step",
+      "quantity": 1,
+      "filament_group": "matte_yellow",
+      "sha256": "a02bbddb769cfb6951ffd99fb7aef3490693be806ece8807453e4b70f8891ed4"
+    },
+    "j2_s1_sun_gear_18t_m125": {
+      "file": "../../CAD/UR_Coaxial/parts/j2_shoulder/j2_s1_sun_gear_18t_m125.step",
+      "quantity": 1,
+      "filament_group": "precision_gears",
+      "sha256": "8f639f73100256db267c55cc944dd2f7d70ceb57a3d8dda45fb0a265f40f1f74"
+    },
+    "j2_planet_gear_18t_m125": {
+      "file": "../../CAD/UR_Coaxial/parts/j2_shoulder/j2_planet_gear_18t_m125.step",
+      "quantity": 6,
+      "filament_group": "precision_gears",
+      "sha256": "acafbd16ae7ed9c0ef9ae9c29e9166be4cd714d915b747bef42ef043bc4d65df"
+    },
+    "j2_s1_carrier_and_s2_sun_18t": {
+      "file": "../../CAD/UR_Coaxial/parts/j2_shoulder/j2_s1_carrier_and_s2_sun_18t.step",
+      "quantity": 1,
+      "filament_group": "precision_gears",
+      "sha256": "10636f660c19ff5627ecd5d3e95612e130058dac5979173d66a545e162d53c2a"
+    },
+    "j2_s2_output_carrier": {
+      "file": "../../CAD/UR_Coaxial/parts/j2_shoulder/j2_s2_output_carrier.step",
+      "quantity": 1,
+      "filament_group": "precision_gears",
+      "sha256": "1c3783691ae0b6ea0687a5049202bd56368c025c3fd1cf22ae6ff90f6c7c0168"
+    },
+    "j2_rotating_drum": {
+      "file": "../../CAD/UR_Coaxial/parts/j2_shoulder/j2_rotating_drum.step",
+      "quantity": 1,
+      "filament_group": "matte_black",
+      "sha256": "e97e33206eed6d9d984757168781999404dcfa1cc6dc0cb58c4658e929725df4"
+    },
+    "j2_encoder_disk_96slot": {
+      "file": "../../CAD/UR_Coaxial/parts/j2_shoulder/j2_encoder_disk_96slot.step",
+      "quantity": 1,
+      "filament_group": "precision_gears",
+      "sha256": "2c7852c2c83166c8b1aba66e6731891a3832a81d680872879ceebe0d9cfb4a22"
+    },
+    "j2_right_end_cap": {
+      "file": "../../CAD/UR_Coaxial/parts/j2_shoulder/j2_right_end_cap.step",
+      "quantity": 1,
+      "filament_group": "matte_yellow",
+      "sha256": "ddab93a663e35a1e941c118685c6974db21947926b5b5e15256a228e819d99c2"
+    },
+    "upper_arm_tube": {
+      "file": "../../CAD/UR_Coaxial/parts/j3_elbow/upper_arm_tube.step",
+      "quantity": 1,
+      "filament_group": "matte_yellow",
+      "sha256": "650c358daf9094e475b0bbba14ea0d61dc36a33b887108bd1c09a07a78e350c6"
+    },
+    "j3_stationary_drum": {
+      "file": "../../CAD/UR_Coaxial/parts/j3_elbow/j3_stationary_drum.step",
+      "quantity": 1,
+      "filament_group": "matte_black",
+      "sha256": "d29b5f7feffb2eb64187f34084e2603689733943531205140489a6da05554dc0"
+    },
+    "j3_right_end_cap": {
+      "file": "../../CAD/UR_Coaxial/parts/j3_elbow/j3_right_end_cap.step",
+      "quantity": 1,
+      "filament_group": "matte_yellow",
+      "sha256": "f7fc90a26a3962a114f6f069d0f8b376e4b1628a2e77287d44d78be9824992ee"
+    },
+    "j3_s1_sun_gear_20t_m1": {
+      "file": "../../CAD/UR_Coaxial/parts/j3_elbow/j3_s1_sun_gear_20t_m1.step",
+      "quantity": 1,
+      "filament_group": "precision_gears",
+      "sha256": "48428ed2197a8ed206b637c118a22d261edc1ba9966540a5db041687f36a4173"
+    },
+    "j3_s1_planet_gear_20t_m1": {
+      "file": "../../CAD/UR_Coaxial/parts/j3_elbow/j3_s1_planet_gear_20t_m1.step",
+      "quantity": 4,
+      "filament_group": "precision_gears",
+      "sha256": "b06a39bd280915b41cefc2f44e229a7736657a28bd51c02e2356aff46090e581"
+    },
+    "j3_s1_carrier_and_s2_sun_30t": {
+      "file": "../../CAD/UR_Coaxial/parts/j3_elbow/j3_s1_carrier_and_s2_sun_30t.step",
+      "quantity": 1,
+      "filament_group": "precision_gears",
+      "sha256": "b5aff06e8531adb306f98ee8dbf6e1cd3fd7998dfe148aaa9c91e9d67cbd6d89"
+    },
+    "j3_s2_planet_gear_15t_m1": {
+      "file": "../../CAD/UR_Coaxial/parts/j3_elbow/j3_s2_planet_gear_15t_m1.step",
+      "quantity": 3,
+      "filament_group": "precision_gears",
+      "sha256": "7559d86f29d29899fc7fb0e15e3ff3d7d3473f06d29cee9287bc73b07a47099a"
+    },
+    "j3_s2_output_carrier": {
+      "file": "../../CAD/UR_Coaxial/parts/j3_elbow/j3_s2_output_carrier.step",
+      "quantity": 1,
+      "filament_group": "precision_gears",
+      "sha256": "1e550f5d04162a72e34f014f3796ae37703b74ff16e168975d8659140096239d"
+    },
+    "j3_rotating_drum": {
+      "file": "../../CAD/UR_Coaxial/parts/j3_elbow/j3_rotating_drum.step",
+      "quantity": 1,
+      "filament_group": "matte_black",
+      "sha256": "b9e7c0e8500a8f9f731e5b48bb92042ced8154a3eb76739261c93343b2a8bcc4"
+    },
+    "j3_encoder_disk_96slot": {
+      "file": "../../CAD/UR_Coaxial/parts/j3_elbow/j3_encoder_disk_96slot.step",
+      "quantity": 1,
+      "filament_group": "precision_gears",
+      "sha256": "7ed24f0fdb5ecf03812d532f08cd94c1219e1cf86f3ac891d9e398c1793cba17"
+    },
+    "j3_left_end_cap": {
+      "file": "../../CAD/UR_Coaxial/parts/j3_elbow/j3_left_end_cap.step",
+      "quantity": 1,
+      "filament_group": "matte_yellow",
+      "sha256": "eacd38d21412cc649491876a373f253b8f5d8f85df45499c69246de9cfd2797b"
+    },
+    "forearm_tube": {
+      "file": "../../CAD/UR_Coaxial/parts/j4_j5_j6_wrist/forearm_tube.step",
+      "quantity": 1,
+      "filament_group": "matte_yellow",
+      "sha256": "50abf9562c42f133481fc3b2e5319ccdd45a6399301c41a19b0f06c2d837bdef"
+    },
+    "j4_stationary_drum": {
+      "file": "../../CAD/UR_Coaxial/parts/j4_j5_j6_wrist/j4_stationary_drum.step",
+      "quantity": 1,
+      "filament_group": "matte_black",
+      "sha256": "ce54ce8ae32f0078faac6398d35b5ef6ff9661f0ce266c96649d61b1f14aff90"
+    },
+    "j4_left_end_cap": {
+      "file": "../../CAD/UR_Coaxial/parts/j4_j5_j6_wrist/j4_left_end_cap.step",
+      "quantity": 1,
+      "filament_group": "matte_yellow",
+      "sha256": "ddb9db7c89f53b7ec6e627124a62438a1ca9fb4e491a812606a1d43a0edca5bc"
+    },
+    "j4_sun_gear_18t_m1": {
+      "file": "../../CAD/UR_Coaxial/parts/j4_j5_j6_wrist/j4_sun_gear_18t_m1.step",
+      "quantity": 1,
+      "filament_group": "precision_gears",
+      "sha256": "2c2c1dd3e5dd4968626c8d448738556d95f496cb549930c7e7cf5021c239f95f"
+    },
+    "j4_planet_gear_18t_m1": {
+      "file": "../../CAD/UR_Coaxial/parts/j4_j5_j6_wrist/j4_planet_gear_18t_m1.step",
+      "quantity": 6,
+      "filament_group": "precision_gears",
+      "sha256": "158d16ab0ff0111d3aebaf0e1f2c3367cb71b0e5f4c6c4a708a347cd5f447f1c"
+    },
+    "j4_output_carrier": {
+      "file": "../../CAD/UR_Coaxial/parts/j4_j5_j6_wrist/j4_output_carrier.step",
+      "quantity": 1,
+      "filament_group": "precision_gears",
+      "sha256": "0a4567bff053f04bbe3b0f84a7884e22f5ba0fc998644e8aeee04dfef1626d3f"
+    },
+    "j4_rotating_and_j5_drum": {
+      "file": "../../CAD/UR_Coaxial/parts/j4_j5_j6_wrist/j4_rotating_and_j5_drum.step",
+      "quantity": 1,
+      "filament_group": "matte_black",
+      "sha256": "a6639b1d7364552d26c13ba264b0e9ef16a294cc5edcf3cbf68099952f53067d"
+    },
+    "j4_right_end_cap": {
+      "file": "../../CAD/UR_Coaxial/parts/j4_j5_j6_wrist/j4_right_end_cap.step",
+      "quantity": 1,
+      "filament_group": "matte_yellow",
+      "sha256": "445df67dcb41d910d74c955113425aabafdf95f77d504731d07b5d4b4a506c31"
+    },
+    "j5_gt2_sun_gear_18t_m1": {
+      "file": "../../CAD/UR_Coaxial/parts/j4_j5_j6_wrist/j5_gt2_sun_gear_18t_m1.step",
+      "quantity": 1,
+      "filament_group": "precision_gears",
+      "sha256": "da990c1830fd7d67076b4b2c7edeb3a9c565b6647396b4651c6487054d764715"
+    },
+    "j5_output_carrier": {
+      "file": "../../CAD/UR_Coaxial/parts/j4_j5_j6_wrist/j5_output_carrier.step",
+      "quantity": 1,
+      "filament_group": "precision_gears",
+      "sha256": "012c177c3c927ebffa626e513aba1931980eb0a9645d9e5e340971e6cda5d03c"
+    },
+    "j5_rotating_and_j6_drum": {
+      "file": "../../CAD/UR_Coaxial/parts/j4_j5_j6_wrist/j5_rotating_and_j6_drum.step",
+      "quantity": 1,
+      "filament_group": "matte_black",
+      "sha256": "92166183a9b56a22391346f9e6e8168d1bfe6de43425b4e7c7ed15e4346d5c41"
+    },
+    "j6_rear_end_cap": {
+      "file": "../../CAD/UR_Coaxial/parts/j4_j5_j6_wrist/j6_rear_end_cap.step",
+      "quantity": 1,
+      "filament_group": "matte_yellow",
+      "sha256": "cfeb81beaec137ef20bee82ee89b5de21c9e878ae725f459b5ade9002ee32708"
+    },
+    "j6_tool_flange": {
+      "file": "../../CAD/UR_Coaxial/parts/j4_j5_j6_wrist/j6_tool_flange.step",
+      "quantity": 1,
+      "filament_group": "matte_yellow",
+      "sha256": "36e7b6bd130c00e7731bfdbd51d4919b1c934a557a1cec6c53a4140ae4dc8616"
+    },
+    "gripper_housing": {
+      "file": "../../CAD/UR_Coaxial/parts/gripper/gripper_housing.step",
+      "quantity": 1,
+      "filament_group": "matte_black",
+      "sha256": "4ff2e6b8aa949e180d4b062263a7bacfa555af76187331678839f21b5e359a40"
+    },
+    "gripper_pinion_12t_m125": {
+      "file": "../../CAD/UR_Coaxial/parts/gripper/gripper_pinion_12t_m125.step",
+      "quantity": 1,
+      "filament_group": "precision_gears",
+      "sha256": "565546c3800e3b3dc25dd926db79f7904b0a57204ab9bbe490830a365bffa9a5"
+    },
+    "gripper_rack_and_jaw_left": {
+      "file": "../../CAD/UR_Coaxial/parts/gripper/gripper_rack_and_jaw_left.step",
+      "quantity": 1,
+      "filament_group": "matte_yellow",
+      "sha256": "d3032773109978e474de0125e95ce8e6b66fb49d63620e40c6a534380ead1a2d"
+    },
+    "gripper_rack_and_jaw_right": {
+      "file": "../../CAD/UR_Coaxial/parts/gripper/gripper_rack_and_jaw_right.step",
+      "quantity": 1,
+      "filament_group": "matte_yellow",
+      "sha256": "7632e5577360d74634594435b5d3689e1903979735930ca4539510ba297a7f4a"
+    },
+    "gripper_front_faceplate": {
+      "file": "../../CAD/UR_Coaxial/parts/gripper/gripper_front_faceplate.step",
+      "quantity": 1,
+      "filament_group": "matte_black",
+      "sha256": "31e12fa01889830d14a9fa764d10cd5a35a21c752a05a405bc1b8326caa588bf"
+    },
+    "j4_encoder_disk_96slot": {
+      "file": "../../CAD/UR_Coaxial/parts/j4_j5_j6_wrist/j4_encoder_disk_96slot.step",
+      "quantity": 1,
+      "filament_group": "precision_gears",
+      "sha256": "1fb408f64d48fd1f043812b2783e15098726b0a38e24ba644c01229d97360cc3"
+    },
+    "j5_encoder_disk_96slot": {
+      "file": "../../CAD/UR_Coaxial/parts/j4_j5_j6_wrist/j5_encoder_disk_96slot.step",
+      "quantity": 1,
+      "filament_group": "precision_gears",
+      "sha256": "9d392877eba8e99eb1d3437f69d8968b030ef9a897ec9505bca76f4953c7f185"
+    },
+    "j6_encoder_disk_96slot": {
+      "file": "../../CAD/UR_Coaxial/parts/j4_j5_j6_wrist/j6_encoder_disk_96slot.step",
+      "quantity": 1,
+      "filament_group": "precision_gears",
+      "sha256": "20c94937569555478d39b8a41e7e94b2ee813d4f9187b69a97b9b22e801be4ef"
+    }
+  },
+  "print_file_quantities": {
+    "base_bottom_plate.step": 1,
+    "base_plinth_and_j1_housing.step": 1,
+    "base_turret_accent_ring.step": 1,
+    "j1_sun_gear_12t_m1.step": 1,
+    "j1_planet_gear_24t_m1.step": 3,
+    "j1_rotating_turret_and_j2_drum.step": 1,
+    "j1_encoder_disk_96slot.step": 1,
+    "j2_left_end_cap.step": 1,
+    "j2_s1_sun_gear_18t_m125.step": 1,
+    "j2_planet_gear_18t_m125.step": 6,
+    "j2_s1_carrier_and_s2_sun_18t.step": 1,
+    "j2_s2_output_carrier.step": 1,
+    "j2_rotating_drum.step": 1,
+    "j2_encoder_disk_96slot.step": 1,
+    "j2_right_end_cap.step": 1,
+    "upper_arm_tube.step": 1,
+    "j3_stationary_drum.step": 1,
+    "j3_right_end_cap.step": 1,
+    "j3_s1_sun_gear_20t_m1.step": 1,
+    "j3_s1_planet_gear_20t_m1.step": 4,
+    "j3_s1_carrier_and_s2_sun_30t.step": 1,
+    "j3_s2_planet_gear_15t_m1.step": 3,
+    "j3_s2_output_carrier.step": 1,
+    "j3_rotating_drum.step": 1,
+    "j3_encoder_disk_96slot.step": 1,
+    "j3_left_end_cap.step": 1,
+    "forearm_tube.step": 1,
+    "j4_stationary_drum.step": 1,
+    "j4_left_end_cap.step": 1,
+    "j4_sun_gear_18t_m1.step": 1,
+    "j4_planet_gear_18t_m1.step": 6,
+    "j4_output_carrier.step": 1,
+    "j4_rotating_and_j5_drum.step": 1,
+    "j4_right_end_cap.step": 1,
+    "j5_gt2_sun_gear_18t_m1.step": 1,
+    "j5_output_carrier.step": 1,
+    "j5_rotating_and_j6_drum.step": 1,
+    "j6_rear_end_cap.step": 1,
+    "j6_tool_flange.step": 1,
+    "gripper_housing.step": 1,
+    "gripper_pinion_12t_m125.step": 1,
+    "gripper_rack_and_jaw_left.step": 1,
+    "gripper_rack_and_jaw_right.step": 1,
+    "gripper_front_faceplate.step": 1,
+    "j4_encoder_disk_96slot.step": 1,
+    "j5_encoder_disk_96slot.step": 1,
+    "j6_encoder_disk_96slot.step": 1
+  },
+  "status": "ready_for_orca_step_slicing"
+}

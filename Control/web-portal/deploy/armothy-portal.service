@@ -1,0 +1,20 @@
+[Unit]
+Description=Armothy Web Portal (FastAPI + React LAN Controller)
+After=network-online.target
+Wants=network-online.target
+
+[Service]
+Type=simple
+User=pi
+WorkingDirectory=/home/pi/armothy-v2/Control/web-portal/backend
+Environment=ARMOTHY_PORT=/dev/ttyUSB0
+Environment=ARMOTHY_BAUD=460800
+Environment=ARMOTHY_ADXL_ENABLED=1
+Environment=ARMOTHY_I2C_BUS=1
+Environment=ARMOTHY_AUTOCONNECT=1
+ExecStart=/home/pi/armothy-v2/.venv/bin/uvicorn app:app --host 0.0.0.0 --port 8080
+Restart=on-failure
+RestartSec=2
+
+[Install]
+WantedBy=multi-user.target

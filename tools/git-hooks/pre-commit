@@ -1,0 +1,6 @@
+#!/bin/sh
+set -eu
+cd "$(git rev-parse --show-toplevel)"
+if git diff --cached --name-only --diff-filter=ACMR | grep -Eq '^(CAD/|Print/|AGENTS\.md$|tools/(check_current|release_package|slice_current)\.py$)'; then
+    python3 tools/check_current.py
+fi
