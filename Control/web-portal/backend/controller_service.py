@@ -28,6 +28,7 @@ if str(FW_DIR) not in sys.path:
     sys.path.insert(0, str(FW_DIR))
 
 from adxl345 import ADXL345, SensorFault  # noqa: E402
+from pi5_gpio import Pi5GpioController  # noqa: E402
 from esp32_bridge import (  # noqa: E402
     DEFAULT_BAUDRATE,
     ArmothyEsp32Bridge,
@@ -194,7 +195,10 @@ class ArmothyPortalController:
         adxl_enabled: bool = False,
         i2c_bus_num: int = 1,
         adxl_bus: Any | None = None,
+        pi5_gpio_enabled: bool | None = None,
+        pi5_gpio: Pi5GpioController | None = None,
     ):
+        import os as _os
         self.port = port or ""
         self.baudrate = baudrate
         self._transport: LineTransport | None = transport
@@ -202,6 +206,12 @@ class ArmothyPortalController:
             ArmothyEsp32Bridge(transport, ARMOTHY_JOINTS) if transport is not None else None
         )
         self._adxl = AdxlMonitor(enabled=adxl_enabled, i2c_bus_num=i2c_bus_num, bus=adxl_bus)
+        use_pi5 = (
+            pi5_gpio_enabled
+            if pi5_gpio_enabled is not None
+            else (_os.environ.get("ARMOTHY_PI5_GPIO", "0") == "1")
+        )
+        self._pi5_gpio: Pi5GpioController | None = pi5_gpio or (Pi5GpioController() if use_pi5 else None)
         self._lock = threading.RLock()
         self._stop = threading.Event()
         self._thread: threading.Thread | None = None
@@ -390,6 +400,32 @@ class ArmothyPortalController:
                 "home_switch": t.home[idx],
             }
 
+        pi5_snap = self._pi5_gpio.snapshot() if self._pi5_gpio is not None else None
+        if pi5_snap is not None:
+            for j_idx, j_name in ((2, "J3"), (3, "J4"), (4, "J5"), (5, "J6")):
+                cfg6 = ARMOTHY_UR_6DOF_JOINTS[j_name]
+                step_val = t.steps[j_idx] if j_idx < len(t.steps) else 0
+                q_r = cfg6.steps_to_angle(step_val)
+                deg6 = math.degrees(q_r)
+                enc_c = pi5_snap.encoders.get(j_name, 0)
+                enc_d = enc_c * (360.0 / (cfg6.encoder_slots * 4))
+                joints_dict[j_name] = {
+                    "angle_deg": round(deg6, 3),
+                    "angle_rad": round(q_r, 6),
+                    "steps": step_val,
+                    "speed_hz": 0.0,
+                    "speed_deg_s": 0.0,
+                    "enc_counts": enc_c,
+                    "enc_deg": round(enc_d, 3),
+                    "following_error_deg": round(abs(deg6 - enc_d), 3),
+                    "enc_ab": 0,
+                    "enc_fault": pi5_snap.encoder_faults.get(j_name, 0),
+                    "home_switch": pi5_snap.home_switches.get(j_name, False),
+                }
+
+        grip_mm_val = pi5_snap.gripper_opening_mm if pi5_snap is not None else round(t.grip_mm, 1)
+        grip_steps_val = pi5_snap.gripper_steps if pi5_snap is not None else t.grip_steps
+
         snap = {
             "ts": time.time(),
             "ms": t.ms,
@@ -407,7 +443,11 @@ class ArmothyPortalController:
             "recording": self._rec_file is not None,
             "joints": joints_dict,
             "fk": {"x": round(pose.x, 5), "y": round(pose.y, 5), "z": round(pose.z, 5)},
-            "gripper": {"opening_mm": round(t.grip_mm, 1), "steps": t.grip_steps},
+            "gripper": {
+                "opening_mm": grip_mm_val,
+                "steps": grip_steps_val,
+                "transport": "pi5_gpio" if pi5_snap is not None else "esp32_pty",
+            },
             "joints_6dof_deg": [round(math.degrees(ARMOTHY_UR_6DOF_JOINTS[f"J{k+1}"].steps_to_angle(t.steps[k] if k < len(t.steps) else 0)), 2) for k in range(6)],
             "adxl": self._adxl.snapshot(),
         }
@@ -629,14 +669,20 @@ class ArmothyPortalController:
     def set_gripper(self, client_id: str | None, opening_mm: float) -> dict[str, Any]:
         with self._lock:
             bridge = self._require_operator(client_id)
+            if self._pi5_gpio is not None:
+                clamped = self._pi5_gpio.set_gripper_mm(opening_mm)
+                return {"ok": True, "opening_mm": clamped, "transport": "pi5_gpio"}
             bridge.grip(opening_mm)
-            return {"ok": True, "opening_mm": opening_mm}
+            return {"ok": True, "opening_mm": opening_mm, "transport": "esp32_pty"}
 
     def zero_gripper(self, client_id: str | None) -> dict[str, Any]:
         with self._lock:
             bridge = self._require_operator(client_id)
+            if self._pi5_gpio is not None:
+                self._pi5_gpio.zero_gripper()
+                return {"ok": True, "transport": "pi5_gpio"}
             bridge.grip_zero()
-            return {"ok": True}
+            return {"ok": True, "transport": "esp32_pty"}
 
     def estop(self, drop_torque: bool = False) -> dict[str, Any]:
         """Always allowed from ANY client (never gated by operator lease)."""

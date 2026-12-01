@@ -14,8 +14,8 @@
     "brim_gap_mm": 0.1
   },
   "part_pool": "../../CAD/UR_Coaxial/parts",
-  "unique_part_files": 47,
-  "total_printed_pieces": 64,
+  "unique_part_files": 49,
+  "total_printed_pieces": 66,
   "groups": [
     {
       "plate_group": "Plate_A_Matte_Black_Structural_Drums_and_Plinth",
@@ -31,7 +31,9 @@
         "j4_rotating_and_j5_drum",
         "j5_rotating_and_j6_drum",
         "gripper_housing",
-        "gripper_front_faceplate"
+        "gripper_front_faceplate",
+        "base_foot_rail_front",
+        "base_foot_rail_rear"
       ],
       "release_status": "ready_for_orca_step_slicing"
     },
@@ -91,13 +93,13 @@
       "file": "../../CAD/UR_Coaxial/parts/base_j1/base_bottom_plate.step",
       "quantity": 1,
       "filament_group": "matte_black",
-      "sha256": "9b899e47af534f9beafc9eff2e3837bc5bbbbc78d13fe8c0aae4c5243c658dc8"
+      "sha256": "b32425bb4109c909cf229060ce415dbdb5a8ac0179ca0077a203cdfc6d89b801"
     },
     "base_plinth_and_j1_housing": {
       "file": "../../CAD/UR_Coaxial/parts/base_j1/base_plinth_and_j1_housing.step",
       "quantity": 1,
       "filament_group": "matte_black",
-      "sha256": "3cafd0695a3ec81437ecf393c37abc66ba589305353cdd1cc9b63207c0ba992e"
+      "sha256": "5c7a1bb5ceb25f77a3b29ff44d886724ce3b88c62f6fffdf829bf1cbb685e02d"
     },
     "base_turret_accent_ring": {
       "file": "../../CAD/UR_Coaxial/parts/base_j1/base_turret_accent_ring.step",
@@ -368,6 +370,18 @@
       "quantity": 1,
       "filament_group": "precision_gears",
       "sha256": "20c94937569555478d39b8a41e7e94b2ee813d4f9187b69a97b9b22e801be4ef"
+    },
+    "base_foot_rail_front": {
+      "file": "../../CAD/UR_Coaxial/parts/base_j1/Base_Foot_Rail_Front.step",
+      "quantity": 1,
+      "filament_group": "matte_black",
+      "sha256": "865b4eb5ee9a3117721065726ad4024fd3b214c448a88a081a78f679d6e54a64"
+    },
+    "base_foot_rail_rear": {
+      "file": "../../CAD/UR_Coaxial/parts/base_j1/Base_Foot_Rail_Rear.step",
+      "quantity": 1,
+      "filament_group": "matte_black",
+      "sha256": "d0249409729b4fac995cfe66f3e1d5daae8440ad90f263a8ce21182ac566f91a"
     }
   },
   "print_file_quantities": {
@@ -417,7 +431,9 @@
     "gripper_front_faceplate.step": 1,
     "j4_encoder_disk_96slot.step": 1,
     "j5_encoder_disk_96slot.step": 1,
-    "j6_encoder_disk_96slot.step": 1
+    "j6_encoder_disk_96slot.step": 1,
+    "Base_Foot_Rail_Front.step": 1,
+    "Base_Foot_Rail_Rear.step": 1
   },
   "status": "ready_for_orca_step_slicing"
 }

@@ -11,7 +11,7 @@ from launch_ros.actions import Node
 def generate_launch_description():
     pkg = get_package_share_directory("armothy_bringup")
     gz_pkg = get_package_share_directory("ros_gz_sim")
-    xacro_path = os.path.join(pkg, "urdf", "armothy_j1_j2.urdf.xacro")
+    xacro_path = os.path.join(pkg, "urdf", "armothy_ur_coaxial_6dof.urdf.xacro")
     robot_description = {"robot_description": Command(["xacro ", xacro_path])}
 
     return LaunchDescription([

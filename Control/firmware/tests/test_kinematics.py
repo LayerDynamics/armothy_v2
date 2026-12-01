@@ -1,7 +1,7 @@
 import math
 import unittest
 
-from kinematics import SHOULDER_HEIGHT_M, UPPER_ARM_LEN_M, fk_j1_j2, ik_j1_j2
+from kinematics import SHOULDER_HEIGHT_M, UPPER_ARM_LEN_M, fk_6dof, fk_j1_j2, ik_6dof, ik_j1_j2
 
 
 class KinematicsTest(unittest.TestCase):
@@ -54,6 +54,22 @@ class KinematicsTest(unittest.TestCase):
             fk_j1_j2(math.nan, 0.0)
         with self.assertRaises(ValueError):
             ik_j1_j2(0.0, math.inf, 0.3)
+
+    def test_fk_6dof_zero_pose_and_ik_roundtrip(self):
+        self.assertAlmostEqual(SHOULDER_HEIGHT_M, 0.216, places=6)
+        p0 = fk_6dof([0.0] * 6)
+        # Z = 0.216 + 0.180 + 0.180 + 0.121 + 0.065 = 0.762 m; Y = 0.045 - 0.050 - 0.088 = -0.093 m
+        self.assertAlmostEqual(p0.x, 0.0, places=6)
+        self.assertAlmostEqual(p0.y, -0.093, places=6)
+        self.assertAlmostEqual(p0.z, 0.762, places=6)
+
+        q_ref = [math.radians(d) for d in (-30, 35, 55, 25, -15, 20)]
+        target = fk_6dof(q_ref)
+        q_sol = ik_6dof(target.x, target.y, target.z)
+        check = fk_6dof(q_sol)
+        self.assertAlmostEqual(check.x, target.x, places=2)
+        self.assertAlmostEqual(check.y, target.y, places=2)
+        self.assertAlmostEqual(check.z, target.z, places=2)
 
 
 if __name__ == "__main__":

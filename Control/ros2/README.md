@@ -16,7 +16,7 @@ source install/setup.bash
 ros2 launch armothy_bringup display.launch.py
 ```
 
-Loads `urdf/armothy_j1_j2.urdf.xacro` with the preconfigured `rviz/armothy.rviz` layout (`world` frame, Grid, RobotModel, TF) and `joint_state_publisher_gui`.
+Loads `urdf/armothy_ur_coaxial_6dof.urdf.xacro` with the preconfigured `rviz/armothy.rviz` layout (`world` frame, Grid, RobotModel, TF) and `joint_state_publisher_gui`.
 
 ## 2. Gazebo Harmonic Physics Simulation
 
@@ -26,9 +26,9 @@ ros2 launch armothy_bringup sim_gazebo.launch.py
 
 Spawns the URDF in Gazebo with `gz_ros2_control` and `config/armothy_controllers.yaml` (`joint_state_broadcaster` + `armothy_trajectory_controller`).
 
-## 3. MuJoCo Simulation (`sim/armothy_j1_j2.xml`)
+## 3. MuJoCo Simulation (`sim/armothy_workbench.xml` & `sim/armothy_ur_coaxial_6dof.xml`)
 
-Open directly with `python3 -m mujoco.viewer --mjcf=armothy_bringup/sim/armothy_j1_j2.xml` to test gravity loading, `±180°` J1 yaw / `±90°` J2 pitch limits, and position-servo response. When the Fusion 360 CAD finishes, you can also replace the primitive capsules with exported meshes from `tools/fusion2urdf-ros2/` or `tools/Fusion360/Add-IN/ACDC4Robot`.
+Open directly with `python3 -m mujoco.viewer --mjcf=armothy_bringup/sim/armothy_workbench.xml` to test gravity loading, `J1–J6` joint limits, symmetric parallel-jaw gripper coupling, and 3-camera workbench rendering.
 
 ## 4. Live Hardware Bridge (`esp32_ros_node`)
 

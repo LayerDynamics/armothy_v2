@@ -21,7 +21,7 @@ if _FW_DIR.is_dir() and str(_FW_DIR) not in sys.path:
     sys.path.insert(0, str(_FW_DIR))
 
 from esp32_bridge import ArmothyEsp32Bridge, Esp32Telemetry, SerialLineTransport  # noqa: E402
-from joints import ARMOTHY_JOINTS  # noqa: E402
+from joints import ARMOTHY_JOINTS, ARMOTHY_UR_6DOF_JOINTS  # noqa: E402
 
 
 def main():
@@ -32,7 +32,15 @@ def main():
     from std_srvs.srv import Trigger
     from trajectory_msgs.msg import JointTrajectory
 
-    NAME_MAP = {"j1_yaw": "J1", "j2_pitch": "J2"}
+    NAME_MAP = {
+        "j1_yaw": "J1",
+        "j2_pitch": "J2",
+        "j3_pitch": "J3",
+        "j4_pitch": "J4",
+        "j5_yaw": "J5",
+        "j6_roll": "J6",
+    }
+    ORDERED_ROS_JOINTS = ("j1_yaw", "j2_pitch", "j3_pitch", "j4_pitch", "j5_yaw", "j6_roll")
 
     class ArmothyEsp32Node(Node):
         def __init__(self):
@@ -62,7 +70,7 @@ def main():
             self.create_service(Trigger, "/armothy/clear_fault", self._srv_clear_fault)
 
             self._timer = self.create_timer(0.05, self._poll)
-            self.get_logger().info(f"Armothy ESP32 v2 bridge active on {port} @ {baud}")
+            self.get_logger().info(f"Armothy ESP32 v4 6-DOF bridge active on {port} @ {baud}")
 
         def _sync_homed_flags(self, telem: Esp32Telemetry):
             if telem.fault_hold:
@@ -89,30 +97,35 @@ def main():
         def _on_trajectory(self, msg: JointTrajectory):
             if not msg.points:
                 return
-            # Execute the final target waypoint as a time-synchronized MOVE_SYNC
             point = msg.points[-1]
             targets: dict[str, float] = {}
+            grip_mm: float | None = None
             for name, pos in zip(msg.joint_names, point.positions):
-                joint = NAME_MAP.get(name)
-                if joint:
-                    targets[joint] = float(pos)
-            if "J1" not in targets or "J2" not in targets:
-                self.get_logger().warning("Trajectory must include both j1_yaw and j2_pitch")
+                if name == "gripper_left_jaw":
+                    grip_mm = max(0.0, min(40.0, float(pos) * 2000.0))
+                elif name in NAME_MAP:
+                    targets[NAME_MAP[name]] = float(pos)
+            if not targets and grip_mm is None:
                 return
-            if self._last_telem is None:
-                self.get_logger().error("No telemetry yet; cannot plan synchronized move")
-                return
-            starts = {
-                "J1": ARMOTHY_JOINTS["J1"].steps_to_angle(self._last_telem.steps[0]),
-                "J2": ARMOTHY_JOINTS["J2"].steps_to_angle(self._last_telem.steps[1]),
-            }
             try:
-                traj = self._bridge.move_synchronized(
-                    starts, targets, speed_scale=self._speed_scale
-                )
-                self.get_logger().info(
-                    f"Dispatched MOVE_SYNC (duration={traj.duration_s:.2f}s)"
-                )
+                if targets:
+                    steps = []
+                    for idx, ros_name in enumerate(ORDERED_ROS_JOINTS):
+                        j_key = f"J{idx + 1}"
+                        cfg = ARMOTHY_UR_6DOF_JOINTS[j_key]
+                        if j_key in targets:
+                            rad = targets[j_key]
+                        elif self._last_telem is not None and idx < len(self._last_telem.steps):
+                            rad = cfg.steps_to_angle(self._last_telem.steps[idx])
+                        else:
+                            rad = 0.0
+                        cfg.check_target(rad)
+                        steps.append(cfg.angle_to_steps(rad))
+                    dur_ms = max(200, int((point.time_from_start.sec + point.time_from_start.nanosec * 1e-9) * 1000))
+                    self._bridge.move_all(steps, duration_ms=dur_ms)
+                    self.get_logger().info(f"Dispatched 6-DOF MOVE_ALL (duration={dur_ms} ms)")
+                if grip_mm is not None:
+                    self._bridge.grip(grip_mm)
             except Exception as exc:
                 self.get_logger().error(f"Rejected trajectory: {exc}")
 
@@ -152,15 +165,18 @@ def main():
             now = self.get_clock().now().to_msg()
             js = JointState()
             js.header.stamp = now
-            js.name = ["j1_yaw", "j2_pitch"]
+            js.name = list(ORDERED_ROS_JOINTS) + ["gripper_left_jaw", "gripper_right_jaw"]
             js.position = [
-                ARMOTHY_JOINTS["J1"].steps_to_angle(telem.steps[0]),
-                ARMOTHY_JOINTS["J2"].steps_to_angle(telem.steps[1]),
-            ]
+                ARMOTHY_UR_6DOF_JOINTS[f"J{k + 1}"].steps_to_angle(
+                    telem.steps[k] if k < len(telem.steps) else 0
+                )
+                for k in range(6)
+            ] + [telem.grip_mm / 2000.0, telem.grip_mm / 2000.0]
             js.velocity = [
-                telem.speed_hz[0] * (2.0 * 3.141592653589793 / ARMOTHY_JOINTS["J1"].steps_per_output_rev),
-                telem.speed_hz[1] * (2.0 * 3.141592653589793 / ARMOTHY_JOINTS["J2"].steps_per_output_rev),
-            ]
+                (telem.speed_hz[k] if k < len(telem.speed_hz) else 0.0)
+                * (2.0 * 3.141592653589793 / ARMOTHY_UR_6DOF_JOINTS[f"J{k + 1}"].steps_per_output_rev)
+                for k in range(6)
+            ] + [0.0, 0.0]
             self._js_pub.publish(js)
 
             diag = DiagnosticArray()

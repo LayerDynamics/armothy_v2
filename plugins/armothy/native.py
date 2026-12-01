@@ -162,7 +162,15 @@ def inspect(name,args):
                            'version':data.versionNumber if data else None,
                            'modified':doc.isModified,'active':doc==app.activeDocument})
         return {'documents':result,'active_command':app.userInterface.activeCommand}
-    doc,d,_=context(args['lineage'])
+    doc,d,identity=context(args['lineage'])
+    if name=='fusion_phase2_step':
+        if identity!=LINEAGE:raise ValueError('WRONG_DOCUMENT: only canonical Armothy lineage may be accessed')
+        import importlib.util
+        from policy import ROOT
+        script=ROOT/'CAD/UR_Coaxial/phase2_remediation.py'
+        spec=importlib.util.spec_from_file_location('armothy_phase2_remediation',script)
+        mod=importlib.util.module_from_spec(spec);spec.loader.exec_module(mod)
+        return mod.run_step(d, args['step'], args.get('params'))
     if name=='fusion_inspect_entity':return describe(entity(d,args.get('entity_token'),args.get('root_component',False)))
     s=snapshot(d);state=digest(s)
     if name=='fusion_verify_assembly':

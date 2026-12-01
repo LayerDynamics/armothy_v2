@@ -8,7 +8,9 @@ All electronics components below are modeled in `Electronics:1` and `Hardware:1`
 | --- | :---: | --- |
 | **MeanWell 24 V DC PSU** | 1 | `LRS-350-24` footprint (`215 × 131 × 30 mm`), `24 V` motor rail (`VMOT`) + buck input |
 | **IEC C14 Fused AC Inlet + Rocker** | 1 | Panel-mount fused `120 V AC` inlet (`L / N / PE`) on rear plinth wall |
-| **LM2596 Buck Converter** | 1 | `24 V → 5.00 V` regulated rail for `ULN2003` + `24BYJ-48` gripper |
+| **LM2596 Buck Converter (#1 — 5.00 V)** | 1 | `24 V → 5.00 V` regulated rail for `ULN2003` + `24BYJ-48` gripper (dial no-load first) |
+| **LM2596 Buck Converter (#2 — 3.30 V)** | 1 | `24 V → 3.30 V` dedicated logic rail (`~220–290 mA`) for `12× H2010/LM393`, `6× A4988 VDD`, `2× ADXL345` (dial no-load first) |
+| **A4988 Cooling Fan (`4010`, `24 V`)** | 1 | `40 × 40 × 10 mm` `24 V` axial fan across the `6× A4988` heatsink row |
 | **Raspberry Pi 5 (8 GB)** | 1 | High-level host (FastAPI 3D web portal, FK/IK, I2C ADXL345, J3–J6 sensors, ULN2003); powered via dedicated `5 V / 5 A` USB-C PD |
 | **ESP32 DevKit (38-pin)** | 1 | Real-time `10 kHz` motion controller (`armothy-esp32-v4`, `460800` baud USB-Serial) |
 | **A4988 Stepper Motor Driver** | 6 | Red carrier, `35 V 2 A`, `1/16` microstepping, with heatsink (`J1–J6`) |

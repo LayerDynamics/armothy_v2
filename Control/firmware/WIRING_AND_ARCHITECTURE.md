@@ -2,7 +2,9 @@
 
 **Hardware Baseline ($0 Extra Spend — Base Plinth `Electronics:1`):**
 - **1× MeanWell 24 V DC PSU** (`215 × 131 × 30 mm`, e.g., `LRS-350-24`)
-- **1× LM2596 Buck Converter** (`24 V → 5.0 V` adjusted under no-load before connecting loads)
+- **2× LM2596 Buck Converters:**
+  - **Buck #1 (`24 V → 5.00 V`):** Adjusted under no-load before connecting loads; powers `ULN2003` + `24BYJ-48` gripper.
+  - **Buck #2 (`24 V → 3.30 V`):** Adjusted under no-load before connecting loads; dedicated `3.3 V` logic rail (`~220–290 mA` continuous) powering `6× A4988 VDD`, `2× ADXL345`, and `12× H2010/LM393` optical interrupters.
 - **1× Raspberry Pi 5 (8 GB)** (powered from its own dedicated `5 V / 5 A` USB-C PD supply)
 - **1× ESP32 DevKit (38-pin, 3.3 V logic)** (connected to Pi 5 via USB-A → ESP32 USB at `460800` baud)
 - **6× A4988 Stepper Motor Driver Modules** (`35 V 2 A`, `1/16` microstepping, red carrier with heatsink)
@@ -32,9 +34,10 @@
    - **Adjust the LM2596 trimpot with a multimeter to `5.00 V` BEFORE connecting any downstream board.**
    - Feeds the **`ULN2003` `+5V / GND`** power header (drives the `24BYJ-48` gripper; firmware auto-de-energizes coils `100 ms` after motion stops).
    - *(Keep the Raspberry Pi 5 on its own dedicated `5 V / 5 A` USB-C PD adapter so motor current transients never brown out the Pi.)*
-4. **3.3 V Logic Rail:**
-   - Feeds all **6× A4988 `VDD`**, `MS1/MS2/MS3` (tied HIGH for `1/16` microstepping), the **2× `ADXL345`** boards, and all **12× `H2010/LM393`** optical interrupter `VCC` pins.
-   - **Critical `3.3 V` check:** Power `H2010/LM393` modules from `3.3 V` and verify with a multimeter that `OUT` stays `<= 3.3 V` and cleanly toggles HIGH/LOW when a slot passes through. Never feed `5 V` into ESP32 or Pi 5 GPIOs.
+4. **3.3 V Regulated Logic Rail (`LM2596 Buck #2 OUT+ / OUT-`):**
+   - **Adjust LM2596 Buck #2 trimpot with a multimeter to `3.30 V` under no-load BEFORE connecting any downstream board.**
+   - Feeds all **6× A4988 `VDD`**, `MS1/MS2/MS3` (tied HIGH for `1/16` microstepping), the **2× `ADXL345`** boards, and all **12× `H2010/LM393`** optical interrupter `VCC` pins (`~220–290 mA` continuous total—never pull this from the ESP32 onboard `AMS1117` or Pi 5 header `3.3 V` pin).
+   - **Critical `3.3 V` check:** Power `H2010/LM393` modules from `3.30 V` and verify with a multimeter that `OUT` stays `<= 3.3 V` and cleanly toggles HIGH/LOW when a slot passes through. Never feed `5 V` into ESP32 or Pi 5 GPIOs.
 5. **Common Star Ground:** Tie `MeanWell -V`, `LM2596 OUT-`, `A4988 GND`, `ULN2003 GND`, `ESP32 GND`, and `Pi 5 GND` (Pin 6/9/14/20/25/30/34/39) together at a single ground bus in the plinth.
 
 ---

@@ -18,7 +18,9 @@
     <light pos="0.6 -0.8 1.6" dir="-0.4 0.5 -1.0" diffuse="0.9 0.9 0.9"/>
     <geom name="floor" type="plane" size="2 2 0.05" material="floor_mat"/>
 
-    <body name="base_link" pos="0 0 0">
+    <body name="base_link" pos="0 0 0.034">
+      <geom name="foot_rail_front" type="box" size="0.108 0.0055 0.017" pos="0 0.0735 -0.017" mass="0.12" material="matte_black"/>
+      <geom name="foot_rail_rear" type="box" size="0.108 0.0055 0.017" pos="0 -0.0735 -0.017" mass="0.12" material="matte_black"/>
       <geom name="base_plinth" type="box" size="0.120 0.080 0.029" pos="0 0 0.029" mass="1.45" material="matte_black"/>
       <geom name="j1_stat_drum" type="cylinder" size="0.052 0.027" pos="0 0 0.085" mass="0.35" material="matte_black"/>
 
@@ -28,7 +30,7 @@
         <geom name="j1_rot_drum" type="cylinder" size="0.052 0.011" pos="0 0 0.011" mass="0.30" material="matte_black"/>
         <geom name="j2_stat_drum" type="cylinder" size="0.045 0.036" pos="0 -0.008 0.068" euler="1.5708 0 0" mass="0.45" material="matte_black"/>
 
-        <!-- J2: Shoulder Pitch (16:1, +/-90 deg, Z=0.182 m) -->
+        <!-- J2: Shoulder Pitch (16:1, +/-90 deg, Z=0.216 m above workbench) -->
         <body name="j2_upper_arm" pos="0 0 0.068">
           <joint name="j2_pitch" type="hinge" axis="0 1 0" range="-1.5708 1.5708" damping="0.55" armature="0.06"/>
           <geom name="j2_rot_drum" type="cylinder" size="0.045 0.0285" pos="0 0.0585 0" euler="1.5708 0 0" mass="0.30" material="matte_black"/>
@@ -61,11 +63,11 @@
                   <site name="tcp_site" pos="0 -0.088 0" size="0.006" rgba="0.1 0.9 0.2 1"/>
 
                   <body name="gripper_jaw_left" pos="0 0 0">
-                    <joint name="grip_left" type="slide" axis="1 0 0" range="0 0.0195" damping="1.0"/>
+                    <joint name="grip_left" type="slide" axis="1 0 0" range="0 0.020" damping="1.0"/>
                     <geom name="jaw_l" type="box" size="0.0035 0.024 0.008" pos="-0.0235 -0.070 0" mass="0.02" material="matte_yellow"/>
                   </body>
                   <body name="gripper_jaw_right" pos="0 0 0">
-                    <joint name="grip_right" type="slide" axis="-1 0 0" range="0 0.0195" damping="1.0"/>
+                    <joint name="grip_right" type="slide" axis="-1 0 0" range="0 0.020" damping="1.0"/>
                     <geom name="jaw_r" type="box" size="0.0035 0.024 0.008" pos="0.0235 -0.070 0" mass="0.02" material="matte_yellow"/>
                   </body>
                 </body>
@@ -88,8 +90,8 @@
     <position name="j4_pos" joint="j4_pitch" kp="30" kv="3.0" ctrlrange="-1.9199 1.9199" forcerange="-1.6 1.6"/>
     <position name="j5_pos" joint="j5_yaw" kp="25" kv="2.5" ctrlrange="-3.14159 3.14159" forcerange="-1.4 1.4"/>
     <position name="j6_pos" joint="j6_roll" kp="15" kv="1.5" ctrlrange="-3.14159 3.14159" forcerange="-0.5 0.5"/>
-    <position name="grip_l_pos" joint="grip_left" kp="40" kv="4.0" ctrlrange="0 0.0195" forcerange="-8 8"/>
-    <position name="grip_r_pos" joint="grip_right" kp="40" kv="4.0" ctrlrange="0 0.0195" forcerange="-8 8"/>
+    <position name="grip_l_pos" joint="grip_left" kp="40" kv="4.0" ctrlrange="0 0.020" forcerange="-8 8"/>
+    <position name="grip_r_pos" joint="grip_right" kp="40" kv="4.0" ctrlrange="0 0.020" forcerange="-8 8"/>
   </actuator>
 
   <sensor>

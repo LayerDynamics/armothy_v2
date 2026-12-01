@@ -60,7 +60,7 @@ class PortalBackendMuJoCoE2ETest(unittest.TestCase):
         self.assertEqual(r.status_code, 200)
         self.assertTrue(r.json()["connected"])
 
-        ik = self.client.post("/api/ik", json={"x": 0.18, "y": 0.0, "z": 0.12})
+        ik = self.client.post("/api/ik", json={"x": 0.18, "y": 0.0, "z": 0.216})
         self.assertEqual(ik.status_code, 200)
         self.assertEqual(len(ik.json()["branches"]), 2)
 

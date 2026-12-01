@@ -27,7 +27,7 @@ async def native_call(name,args):
     response_path=REPLIES/(uuid.uuid4().hex+'.json')
     # The local path is fixed by this installation, never supplied by model arguments.
     source_hash=hashlib.sha256(b''.join((ROOT/p).read_bytes() for p in
-        ('native.py','geometry.py','fusion_camera_compat.py','toolkit_native.py','toolkit_fixtures.py','toolkit_inventory.py','policy.py','assembly.py','jobs.py','../../CAD/fusion_release.py'))).hexdigest()
+        ('native.py','geometry.py','fusion_camera_compat.py','toolkit_native.py','toolkit_fixtures.py','toolkit_inventory.py','policy.py','assembly.py','jobs.py','../../CAD/fusion_release.py','../../CAD/UR_Coaxial/phase2_remediation.py'))).hexdigest()
     response_path.with_suffix('.request.json').write_text(json.dumps({'tool':name,'arguments':args,'started_at':time.time(),'source_hash':source_hash}))
     script=f'''def run(_context):
     import sys, json, importlib, time, adsk

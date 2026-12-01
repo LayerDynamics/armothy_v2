@@ -28,10 +28,10 @@ Armothy is a physical 6-DOF UR-style coaxial robot arm + grooved rack-and-pinion
    - `J4` (`±110°`, `4:1` planetary `18T M1.0`, `12,800` µsteps/rev): StepperOnline `17HE15-1504S`.
    - `J5` (`±180°`, `4:1` planetary `18T M1.0` slip-on GT2 hub, `12,800` µsteps/rev): Creality `42-34` (keep pressed-on `2GT` pulley intact).
    - `J6` (`±180°`, `1:1` direct slip-on GT2 flange, `3,200` µsteps/rev): Creality `42-34` (keep pressed-on `2GT` pulley intact).
-   - `Gripper` (`1–40 mm` symmetric grooved rack-and-pinion parallel jaws, `12T M1.25` `Ø15 mm` pinion, `43.46012` nominal half-steps/mm, `63.68395:1` actual ratio): `24BYJ-48` (`5 V` via `ULN2003`, `100 ms` auto-coil-off).
+   - `Gripper` (`0–40 mm` symmetric grooved rack-and-pinion parallel jaws, `12T M1.25` `Ø15 mm` pinion, `43.46012` nominal half-steps/mm, `63.68395:1` actual ratio): `24BYJ-48` (`5 V` via `ULN2003`, `100 ms` auto-coil-off).
    - *(1 spare press-fit Creality `42-40` remains unused.)*
 4. **ALL Electronics Must Be Modeled in Fusion (`Electronics:1`) Using Real Footprints:**
-   - Real full-fidelity assemblies required: `existing_populated_pi:1` (Pi 5 + NVMe + case + fans, seated flush inside the `-Y` plinth port opening), `41 Saved MeanWell - directly bolted underneath:1` (bolted underneath `Base_Bottom_Plate`, cleared by `Base_Foot_Rail_Front/Rear` at `Z = [-34.0, 0.0] mm`), `40 Saved LM2596 - open carrier:1`, and `6× 42 Correct A4988 Driver - user supplied` (red `35 V 2 A` `1/16` microstepping carriers with heatsinks).
+   - Real full-fidelity assemblies required: `existing_populated_pi:1` (Pi 5 + NVMe + case + fans, seated flush inside the `-Y` plinth port opening), `41 Saved MeanWell - directly bolted underneath:1` (bolted underneath `Base_Bottom_Plate`, cleared by `Base_Foot_Rail_Front/Rear` at `Z = [-34.0, 0.0] mm`), `2× 40 Saved LM2596 - open carrier` (`#1: 5.00 V` for `ULN2003`, `#2: 3.30 V` dedicated logic rail), and `6× 42 Correct A4988 Driver - user supplied` (red `35 V 2 A` `1/16` microstepping carriers with heatsinks).
    - Plus `ESP32_DevKit`, `ULN2003_Gripper_Driver`, `Star_GND_Power_Bus_Block`, `VMOT_100uF_Decoupling_Cap_Bank`, `IEC_C14_Fused_AC_Inlet` (`+Y` wall), `A4988_Cooling_Fan_4010` + intake/exhaust louvers, and `2× ADXL345` (`0x53` base, `0x1D` upper arm).
 5. **Bambu Lab P1S Print Baseline:** `256 × 256 × 256 mm` envelope, `0.4 mm` nozzle, 3 walls, 3 top/bottom layers, 15% gyroid infill, 5 mm outer brim / 0.1 mm gap, matte-black / matte-yellow filament plates. Every printed part must be a clean single-body solid `<= 256 mm`. **Never suggest test-print coupons**—the printer is already calibrated.
 
@@ -41,7 +41,7 @@ Armothy is a physical 6-DOF UR-style coaxial robot arm + grooved rack-and-pinion
 
 1. **Browser Organization:** Keep all components organized under `Base`, `Segment`, `Electronics`, `Hardware`, and `Grip`.
 2. **Mandatory Visual Verification:** After any CAD cut, layout move, or motion change, capture and **open/inspect** viewport screenshots (`client:view_file`) plus run live B-Rep interference and timeline health checks (`0` errors). Never claim a cut, fit, or render succeeded without visually inspecting it.
-3. **Symmetric Gripper Coupling:** Maintain native `MotionLinks` coupling `Gripper Pinion (24BYJ48)` (`0–149°`) to `Gripper Left Jaw` (`0..+19.5 mm`, `+X`) and `Gripper Right Jaw` (`-19.5..0 mm`, `-X`, reversed). Keep matching `<mimic>` in URDF and `<equality>` in MuJoCo MJCFs.
+3. **Symmetric Gripper Coupling:** Maintain native `MotionLinks` coupling `Gripper Pinion (24BYJ48)` (`0–152.79°`) to `Gripper Left Jaw` (`0..+20.0 mm`, `+X`) and `Gripper Right Jaw` (`-20.0..0 mm`, `-X`, reversed). Keep matching `<mimic>` in URDF and `<equality>` in MuJoCo MJCFs.
 4. **Physical Joint Limits:** Keep active rotation limits enabled on `J1–J6` (`±180°`, `±90°`, `±135°`, `±110°`, `±180°`, `±180°`).
 5. **Critical Fusion macOS Python API Rules:**
    - **NEVER call `occ.deleteMe()`** on existing jointed occurrences (freezes Fusion's main thread). Hide superseded occurrences (`isLightBulbOn = False`) instead.

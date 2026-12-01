@@ -5,12 +5,15 @@ Wants=network-online.target
 
 [Service]
 Type=simple
+# Update User, WorkingDirectory, and ExecStart venv path to match your Pi 5 account.
 User=pi
+SupplementaryGroups=dialout i2c gpio
 WorkingDirectory=/home/pi/armothy-v2/Control/web-portal/backend
 Environment=ARMOTHY_PORT=/dev/ttyUSB0
 Environment=ARMOTHY_BAUD=460800
 Environment=ARMOTHY_ADXL_ENABLED=1
 Environment=ARMOTHY_I2C_BUS=1
+Environment=ARMOTHY_PI5_GPIO=1
 Environment=ARMOTHY_AUTOCONNECT=1
 ExecStart=/home/pi/armothy-v2/.venv/bin/uvicorn app:app --host 0.0.0.0 --port 8080
 Restart=on-failure

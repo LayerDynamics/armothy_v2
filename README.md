@@ -14,7 +14,7 @@
 
 ## Hardware & Mechanical Architecture
 
-All six joints (`J1–J6`) and the parallel-jaw gripper use **100% internal sensing and routing**—zero external encoder brackets, zero exposed limit switches, and all 47 unique printed parts (`64` total pieces) fit within the `256 × 256 × 256 mm` Bambu Lab P1S build envelope.
+All six joints (`J1–J6`) and the parallel-jaw gripper use **100% internal sensing and routing**—zero external encoder brackets, zero exposed limit switches, and all 49 unique printed parts (`66` total pieces) fit within the `256 × 256 × 256 mm` Bambu Lab P1S build envelope.
 
 | Axis | Function | Motor | Reduction / Drive | Internal Sensing |
 | --- | --- | --- | --- | --- |
@@ -28,14 +28,14 @@ All six joints (`J1–J6`) and the parallel-jaw gripper use **100% internal sens
 
 - **Real-Time Safety (`armothy-esp32-v4`):** Split driver enables keep `PIN_EN_GRAVITY` (`GPIO 4`, covering `J2`, `J3`, `J4`) holding under `FAULT_HOLD` so the arm never drops under gravity, while `PIN_EN_OTHER` (`GPIO 23`) de-energizes non-gravity axes.
 - **Compute:** **ESP32 DevKit (38-pin)** real-time motion MCU + **Raspberry Pi 5 (8 GB)** host (or any macOS/Linux machine running the simulator and web portal).
-- **3D Printing:** Bambu Lab P1S baseline (`0.4 mm` nozzle, matte black / matte yellow filament plates), tracked across `47` standalone `.step` parts (`64` pieces) in [CAD/fusion_print_map.json](CAD/fusion_print_map.json) and [Print/Orca/manifest.json](Print/Orca/manifest.json).
+- **3D Printing:** Bambu Lab P1S baseline (`0.4 mm` nozzle, matte black / matte yellow filament plates), tracked across `49` standalone `.step` parts (`66` pieces) in [CAD/fusion_print_map.json](CAD/fusion_print_map.json) and [Print/Orca/manifest.json](Print/Orca/manifest.json).
 
 ## Repository Layout
 
 | Path | Description |
 | --- | --- |
-| [CAD/UR_Coaxial/](CAD/UR_Coaxial/) | Canonical Fusion assembly (`Armothy_UR_Coaxial_Modular_Full_6DOF.f3d`) and `47` standalone modular `.f3d`/`.step` parts across `parts/{base_j1,j2_shoulder,j3_elbow,j4_j5_j6_wrist,gripper,hardware}/` |
-| [CAD/fusion_print_map.json](CAD/fusion_print_map.json) & [Print/Orca/manifest.json](Print/Orca/manifest.json) | Synced Bambu P1S print manifests grouped into 3 color-coded filament plates (`64` printed pieces) |
+| [CAD/UR_Coaxial/](CAD/UR_Coaxial/) | Canonical Fusion assembly (`Armothy_UR_Coaxial_Modular_Full_6DOF.f3d`) and `49` standalone modular `.f3d`/`.step` parts across `parts/{base_j1,j2_shoulder,j3_elbow,j4_j5_j6_wrist,gripper,hardware}/` |
+| [CAD/fusion_print_map.json](CAD/fusion_print_map.json) & [Print/Orca/manifest.json](Print/Orca/manifest.json) | Synced Bambu P1S print manifests grouped into 3 color-coded filament plates (`66` printed pieces) |
 | [Control/esp32/](Control/esp32/) | Shared C++17 `armothy-esp32-v4` motion core (`include/armothy_core.hpp`: `MOVE_ALL`, `GRIP`, `GRIP_ZERO`, gravity-safe `FAULT_HOLD`) and PlatformIO firmware (`src/main.cpp`) |
 | [Control/firmware/](Control/firmware/) | Pi 5 joint configs, FK/IK kinematics, trajectory planner, safety supervisor, `ESP32` serial bridge, wiring guide, and `commission.py` CLI |
 | [Control/sim/](Control/sim/) | Compiled C++17 + MuJoCo POSIX PTY simulator (`run_sil.py` with `--model j1_j2`, `--model ur6dof`, `--model workbench`), interactive teleop/recorder (`teleop_record.py`), and policy evaluator (`eval_policy.py`) |
@@ -86,4 +86,4 @@ python3 tools/verify_control.py
 3. **Run LAN Web Portal on Pi 5:** Install [Control/web-portal/deploy/armothy-portal.service](Control/web-portal/deploy/armothy-portal.service) to serve the 3D controller at `http://<pi-ip>:8080` on boot.
 
 ## CAD & Printing Workflow
-The canonical Fusion 360 assembly is **`Armothy - UR Coaxial 6-DOF All-Internal Complete`** in project `armothy_v2`, mirrored locally at [CAD/UR_Coaxial/Armothy_UR_Coaxial_Modular_Full_6DOF.f3d](CAD/UR_Coaxial/Armothy_UR_Coaxial_Modular_Full_6DOF.f3d). All `47` standalone `.step` parts (`64` total printed pieces) are mapped in [CAD/fusion_print_map.json](CAD/fusion_print_map.json) and [Print/Orca/manifest.json](Print/Orca/manifest.json) for batch slicing on a Bambu Lab P1S.
+The canonical Fusion 360 assembly is **`Armothy - UR Coaxial 6-DOF All-Internal Complete`** in project `armothy_v2`, mirrored locally at [CAD/UR_Coaxial/Armothy_UR_Coaxial_Modular_Full_6DOF.f3d](CAD/UR_Coaxial/Armothy_UR_Coaxial_Modular_Full_6DOF.f3d). All `49` standalone `.step` parts (`66` total printed pieces) are mapped in [CAD/fusion_print_map.json](CAD/fusion_print_map.json) and [Print/Orca/manifest.json](Print/Orca/manifest.json) for batch slicing on a Bambu Lab P1S.

@@ -265,4 +265,6 @@ tool('fusion_export_print_package', 'Run the maintained native release exporter 
 BY_NAME.update({t['name']:t for t in TOOLS})
 tool('fusion_recover_diagnostic', 'Recover a failed transient diagnostic by reopening its recorded clean saved source ONLY when the current full assembly fingerprint is unchanged. Refuses unrelated dirty model edits. Restores visible model and fits viewport; no save.',
     obj(dict(JOB,failed_operation_id=S),list(JOB)+['failed_operation_id']),False)
+tool('fusion_phase2_step', 'Run a reviewed, bounded Phase 2 remediation or inspection step from CAD/UR_Coaxial/phase2_remediation.py against the canonical Armothy lineage.',
+    obj({'lineage':S,'step':{'enum':['inspect_plinth_and_gripper','capture_verification_views','fix_fan_and_pi_cutout','add_second_lm2596_and_holes','detail_plinth_blocks_and_fasteners','align_gripper_0_to_40mm','audit_interference_and_wire_bores','export_updated_steps_and_f3d','save_canonical_doc']},'params':{'type':'object'}},['lineage','step']),False)
 BY_NAME.update({t['name']:t for t in TOOLS})

@@ -47,18 +47,9 @@ struct Esp32Hal {
         return AXES[axis].has_home_switch && (digitalRead(AXES[axis].home_pin) == LOW);
     }
 
-    // 24BYJ-48 ULN2003 4-coil half-step output (driven via 74HC595 / PCF8574 expander
-    // or dedicated ULN2003 pins when defined via -DARMOTHY_GRIP_IN1..IN4).
-    void IRAM_ATTR write_gripper_coils(uint8_t mask) {
-#if defined(ARMOTHY_GRIP_IN1) && defined(ARMOTHY_GRIP_IN2) && defined(ARMOTHY_GRIP_IN3) && defined(ARMOTHY_GRIP_IN4)
-        digitalWrite(ARMOTHY_GRIP_IN1, (mask & 0x01) ? HIGH : LOW);
-        digitalWrite(ARMOTHY_GRIP_IN2, (mask & 0x02) ? HIGH : LOW);
-        digitalWrite(ARMOTHY_GRIP_IN3, (mask & 0x04) ? HIGH : LOW);
-        digitalWrite(ARMOTHY_GRIP_IN4, (mask & 0x08) ? HIGH : LOW);
-#else
-        (void)mask;
-#endif
-    }
+    // Physical 24BYJ-48 ULN2003 coils are owned by Raspberry Pi 5 GPIO (pi5_gpio.py).
+    // ArmothyCore<Hal> still requires this hook for host C++17 MuJoCo simulation parity.
+    void IRAM_ATTR write_gripper_coils(uint8_t mask) { (void)mask; }
 
     void write_serial(const char *line) {
         // Never block loop() if a disconnected USB host stops draining UART TX.

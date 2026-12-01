@@ -3,18 +3,19 @@
   <!--
     Armothy UR-Style Coaxial 6-DOF + Grooved Rack-and-Pinion Gripper URDF/Xacro
     Synced to verified modular CAD (Armothy - UR Coaxial 6-DOF Modular Complete):
-      - Base plinth + J1 Base Yaw (6:1, Dia 104 mm): Z = 0.000..0.136 m
-      - J2 Shoulder Pitch (16:1, Dia 90 mm): axis +Y at Z = 0.182 m
+      - Base foot rails (34 mm) + plinth + J1 Base Yaw (6:1, Dia 104 mm): Z = 0.000..0.170 m
+      - J2 Shoulder Pitch (16:1, Dia 90 mm): axis +Y at Z = 0.216 m (182 + 34 mm foot rails)
       - Upper Arm Link (hollow matte-yellow tube): 0.180 m (J2->J3)
-      - J3 Elbow Pitch (12:1, Dia 78 mm): axis +Y at Z = 0.362 m
+      - J3 Elbow Pitch (12:1, Dia 78 mm): axis +Y at Z = 0.396 m
       - Forearm Link (hollow matte-yellow tube): 0.180 m (J3->J4)
-      - J4 Wrist 1 Pitch (4:1, Dia 68 mm): axis +Y at Z = 0.542 m, +/-110 deg
-      - J5 Wrist 2 Yaw (4:1, Dia 66 mm): axis +Z at Y = +0.045 m, Z = 0.595..0.663 m
-      - J6 Wrist 3 Tool Roll (1:1 GT2, Dia 64 mm): axis -Y at Z = 0.706 m
+      - J4 Wrist 1 Pitch (4:1, Dia 68 mm): axis +Y at Z = 0.576 m, +/-110 deg
+      - J5 Wrist 2 Yaw (4:1, Dia 66 mm): axis +Z at Y = +0.045 m
+      - J6 Wrist 3 Tool Roll (1:1 GT2, Dia 64 mm): axis -Y
       - Parallel Jaw Gripper (24BYJ-48 + 12T M1.25 pinion): 0..0.040 m opening
   -->
 
-  <xacro:property name="j2_z" value="0.182"/>
+  <xacro:property name="foot_rail_z" value="0.034"/>
+  <xacro:property name="j2_z" value="0.216"/>
   <xacro:property name="upper_arm_len" value="0.180"/>
   <xacro:property name="forearm_len" value="0.180"/>
   <xacro:property name="j4_to_j5_y" value="0.045"/>
@@ -46,7 +47,7 @@
   <joint name="world_to_base" type="fixed">
     <parent link="world"/>
     <child link="base_link"/>
-    <origin xyz="0 0 0" rpy="0 0 0"/>
+    <origin xyz="0 0 ${foot_rail_z}" rpy="0 0 0"/>
   </joint>
 
   <link name="j1_turret_link">
@@ -193,7 +194,7 @@
     <child link="gripper_left_jaw_link"/>
     <origin xyz="0 0 0" rpy="0 0 0"/>
     <axis xyz="1 0 0"/>
-    <limit lower="0.0" upper="0.0195" effort="8.0" velocity="0.025"/>
+    <limit lower="0.0" upper="0.020" effort="8.0" velocity="0.025"/>
   </joint>
 
   <link name="gripper_right_jaw_link">
@@ -214,7 +215,7 @@
     <child link="gripper_right_jaw_link"/>
     <origin xyz="0 0 0" rpy="0 0 0"/>
     <axis xyz="-1 0 0"/>
-    <limit lower="0.0" upper="0.0195" effort="8.0" velocity="0.025"/>
+    <limit lower="0.0" upper="0.020" effort="8.0" velocity="0.025"/>
     <mimic joint="gripper_left_jaw" multiplier="1.0" offset="0.0"/>
   </joint>
 </robot>

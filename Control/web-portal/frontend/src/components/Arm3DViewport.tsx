@@ -31,10 +31,18 @@ function UrCoaxial6DofAssembly({
   const jawOffset = 0.0035 + (Math.max(0, Math.min(40, gripperMm)) / 2000);
 
   return (
-    <group>
-      {/* Enclosed Matte-Black Electronics Plinth (240 x 160 x 58 mm) */}
+    <group position={[0, 0.034, 0]}>
+      {/* Foot Rails (Z = [-34, 0] mm -> lifts J2 to 216.0 mm above workbench) + Enclosed Plinth */}
       {!ghost && (
         <group>
+          <mesh position={[0, -0.017, -0.0735]} castShadow receiveShadow>
+            <boxGeometry args={[0.216, 0.034, 0.011]} />
+            <meshStandardMaterial color={drumColor} metalness={0.2} roughness={0.65} />
+          </mesh>
+          <mesh position={[0, -0.017, 0.0735]} castShadow receiveShadow>
+            <boxGeometry args={[0.216, 0.034, 0.011]} />
+            <meshStandardMaterial color={drumColor} metalness={0.2} roughness={0.65} />
+          </mesh>
           <mesh position={[0, 0.029, 0]} castShadow receiveShadow>
             <boxGeometry args={[0.24, 0.058, 0.16]} />
             <meshStandardMaterial color={drumColor} metalness={0.2} roughness={0.65} />
@@ -66,7 +74,7 @@ function UrCoaxial6DofAssembly({
           <meshStandardMaterial color={yellowColor} transparent={ghost} opacity={opacity} roughness={0.45} />
         </mesh>
 
-        {/* J2 Shoulder Pitch (16:1, Z = 0.182 m) */}
+        {/* J2 Shoulder Pitch (16:1, Z = 0.216 m above workbench) */}
         <group position={[0, 0.068, 0]} rotation={[0, 0, -qRad[1]]}>
           <mesh position={[0, 0, -0.0585]} rotation={[Math.PI / 2, 0, 0]} castShadow={!ghost}>
             <cylinderGeometry args={[0.045, 0.045, 0.057, 32]} />
