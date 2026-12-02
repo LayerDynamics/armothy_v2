@@ -103,12 +103,14 @@ def _add_cyl_body(comp: adsk.fusion.Component, cx_mm: float, cy_mm: float, r_mm:
 def inspect_plinth_and_gripper(design: adsk.fusion.Design) -> dict:
     root = design.rootComponent
     groups = {}
-    for gname in ("Base", "Electronics", "Grip"):
+    for gname in ("Base", "Electronics", "Grip", "Segment"):
         g = _top_group(root, gname)
         if not g:
             continue
         rows = []
         for child in g.childOccurrences:
+            if gname == "Segment" and not any(k in child.name for k in ("J5", "J6")):
+                continue
             rows.append({
                 "name": child.name,
                 "visible": bool(child.isLightBulbOn),
@@ -771,10 +773,1204 @@ def capture_verification_views(design: adsk.fusion.Design, tag: str = "check") -
     return {"saved": saved}
 
 
+def inspect_plinth_cavity_for_pcb(design: adsk.fusion.Design) -> dict:
+    """Measure exact interior cavity bounds of Base_Plinth_and_J1_60T_Housing and low-Z Hardware parts."""
+    root = design.rootComponent
+    base_g = _top_group(root, "Base")
+    hw_g = _top_group(root, "Hardware")
+    plinth = _find_child(base_g, "Base_Plinth_and_J1_60T_Housing")
+    horiz_faces = []
+    vert_x_faces = []
+    vert_y_faces = []
+    if plinth and plinth.bRepBodies.count > 0:
+        b = plinth.bRepBodies.item(0)
+        for f in b.faces:
+            if f.geometry.objectType != "adsk::core::Plane":
+                continue
+            bb = f.boundingBox
+            x0, x1 = round(bb.minPoint.x * 10.0, 2), round(bb.maxPoint.x * 10.0, 2)
+            y0, y1 = round(bb.minPoint.y * 10.0, 2), round(bb.maxPoint.y * 10.0, 2)
+            z0, z1 = round(bb.minPoint.z * 10.0, 2), round(bb.maxPoint.z * 10.0, 2)
+            area_mm2 = round(f.area * 100.0, 1)
+            if abs(z1 - z0) < 0.05 and 3.0 <= z0 <= 70.0 and area_mm2 > 200.0:
+                horiz_faces.append({"z": z0, "x": [x0, x1], "y": [y0, y1], "area_mm2": area_mm2})
+            elif abs(x1 - x0) < 0.05 and z0 < 55.0 and area_mm2 > 200.0:
+                vert_x_faces.append({"x": x0, "y": [y0, y1], "z": [z0, z1], "area_mm2": area_mm2})
+            elif abs(y1 - y0) < 0.05 and z0 < 55.0 and area_mm2 > 200.0:
+                vert_y_faces.append({"y": y0, "x": [x0, x1], "z": [z0, z1], "area_mm2": area_mm2})
+    low_hw = []
+    high_hw = []
+    if hw_g:
+        for c in hw_g.childOccurrences:
+            if not c.isLightBulbOn:
+                continue
+            bb = _bb_mm(c)
+            if bb and bb["z"][0] < 70.0:
+                low_hw.append({"name": c.name, "bb_mm": bb})
+            if bb and bb["z"][1] > 650.0:
+                high_hw.append({"name": c.name, "bb_mm": bb})
+    return {
+        "horiz_faces": sorted(horiz_faces, key=lambda d: d["z"]),
+        "vert_x_faces": sorted(vert_x_faces, key=lambda d: d["x"]),
+        "vert_y_faces": sorted(vert_y_faces, key=lambda d: d["y"]),
+        "low_z_hardware": low_hw,
+        "high_z_hardware": high_hw,
+    }
+
+
+def import_and_mount_carrier_pcb(design: adsk.fusion.Design) -> dict:
+    """Import Armothy Carrier PCB STEP into Electronics:1, mount on 4x M3 standoffs on
+    Base_Bottom_Plate:1 at X=[-38,+106], Y=[-65,+23], Z_bottom=9.2 mm, seat ESP32 & 6x A4988
+    on its sockets, relocate ADXL345_0x53_Base to open floor pocket, and hide superseded
+    Star_GND_Power_Bus_Block & VMOT_100uF_Decoupling_Cap_Bank."""
+    app = adsk.core.Application.get()
+    root = design.rootComponent
+    elec_g = _top_group(root, "Electronics")
+    base_g = _top_group(root, "Base")
+    bottom_occ = _find_child(base_g, "Base_Bottom_Plate")
+    if not elec_g or not bottom_occ:
+        raise RuntimeError("Missing Electronics or Base_Bottom_Plate occurrence")
+
+    step_path = REPO_ROOT / "Hardware" / "Electronics" / "PCB" / "armothy_carrier" / "fab" / "armothy_carrier.step"
+    if not step_path.is_file():
+        raise RuntimeError(f"Missing Carrier PCB STEP file: {step_path}")
+
+    # 1) Hide old STEP import (v1) if present (NEVER deleteMe!) and import fresh full-detail STEP as Armothy_Carrier_PCB_v2
+    old_pcb = _find_child(elec_g, "Armothy_Carrier_PCB_v1", visible_only=False)
+    if old_pcb is not None:
+        old_pcb.isLightBulbOn = False
+
+    pcb_occ = _find_child(elec_g, "Armothy_Carrier_PCB_v2", visible_only=False)
+    if pcb_occ is None:
+        before_names = {c.name for c in elec_g.childOccurrences}
+        im = app.importManager
+        opts = im.createSTEPImportOptions(str(step_path))
+        im.importToTarget2(opts, elec_g.component)
+        for c in elec_g.childOccurrences:
+            if c.name not in before_names:
+                pcb_occ = c
+                break
+        if pcb_occ is None:
+            raise RuntimeError("STEP import did not create a new occurrence in Electronics:1")
+        try:
+            pcb_occ.component.name = "Armothy_Carrier_PCB_v2"
+        except Exception:
+            pass
+    pcb_occ.isLightBulbOn = True
+
+    # 2) Position Carrier PCB using the ACTUAL FR-4 board body (NOT through-hole pin tips!)
+    #    so the FR-4 bottom face rests DEAD FLUSH at Z = 9.20 mm on top of the 4x M3 standoffs!
+    def _find_fr4_bb(occ):
+        stack = [occ]
+        while stack:
+            cur = stack.pop()
+            for i in range(cur.bRepBodies.count):
+                b = cur.bRepBodies.item(i)
+                bb = _bb_mm(b)
+                if bb and bb["dx"] > 135.0 and bb["dy"] > 80.0 and bb["dz"] < 3.0:
+                    return bb
+            for ch in cur.childOccurrences:
+                stack.append(ch)
+        return _bb_mm(occ)
+
+    # Permanently suppress stale V1 rigid joints (unsuppressing an old AsBuiltJoint reverts transform2!)
+    stale_joint_names = {
+        "Rigid_Armothy_Carrier_PCB",
+        "Rigid_A4988_StepSticks_On_PCB",
+        "Rigid_ESP32_On_Carrier_PCB",
+        "Rigid_ADXL345_Base_Relocated",
+        "Rigid_Armothy_Carrier_PCB_V2",
+        "Rigid_A4988_StepSticks_On_PCB_V2",
+        "Rigid_ESP32_On_Carrier_PCB_V2",
+        "Rigid_ADXL345_Base_Relocated_V2",
+    }
+    for j in list(root.allAsBuiltJoints):
+        if j.name in stale_joint_names:
+            j.isSuppressed = True
+
+    pcb_occ.isGrounded = False
+    bb_pcb = _bb_mm(pcb_occ)
+    if bb_pcb["dz"] > 50.0 and bb_pcb["dy"] < 40.0:
+        t = pcb_occ.transform2.copy()
+        rot_x = adsk.core.Matrix3D.create()
+        rot_x.setToRotation(math.pi / 2.0, adsk.core.Vector3D.create(1, 0, 0), adsk.core.Point3D.create(0, 0, 0))
+        t.transformBy(rot_x)
+        pcb_occ.transform2 = t
+
+    fr4_bb = _find_fr4_bb(pcb_occ)
+    target_cx = 34.0   # X = [-38.0, +106.0]
+    target_cy = -21.0  # Y = [-65.0, +23.0]
+    target_fr4_z0 = 9.20  # FR-4 bottom face flush on 5.0 mm standoffs (Z=4.20..9.20 mm)
+    cur_cx = 0.5 * (fr4_bb["x"][0] + fr4_bb["x"][1])
+    cur_cy = 0.5 * (fr4_bb["y"][0] + fr4_bb["y"][1])
+    cur_z0 = fr4_bb["z"][0]
+    if abs(target_cx - cur_cx) > 0.02 or abs(target_cy - cur_cy) > 0.02 or abs(target_fr4_z0 - cur_z0) > 0.02:
+        t = pcb_occ.transform2.copy()
+        t.translation = adsk.core.Vector3D.create(
+            t.translation.x + (target_cx - cur_cx) / 10.0,
+            t.translation.y + (target_cy - cur_cy) / 10.0,
+            t.translation.z + (target_fr4_z0 - cur_z0) / 10.0,
+        )
+        pcb_occ.transform2 = t
+    fr4_bb = _find_fr4_bb(pcb_occ)
+
+    # Measure exact top face of the 1x8 and 1x19 female header sockets AFTER seating FR-4 flush
+    sock_z_top = 19.31
+    stack = [pcb_occ]
+    while stack:
+        cur = stack.pop()
+        for ch in cur.childOccurrences:
+            nm = ch.name.lower()
+            if "pinsocket_1x08" in nm or "pinsocket_1x19" in nm:
+                sbb = _bb_mm(ch)
+                if sbb:
+                    sock_z_top = sbb["z"][1]
+                    break
+            stack.append(ch)
+
+    # 3) Hide superseded discrete blocks now integrated onto the Carrier PCB (NEVER deleteMe!)
+    for old_name in ("Star_GND_Power_Bus_Block", "VMOT_100uF_Decoupling_Cap_Bank"):
+        old_occ = _find_child(elec_g, old_name, visible_only=False)
+        if old_occ:
+            old_occ.isLightBulbOn = False
+
+    # 4) Relocate ADXL345_0x53_Base to open floor pocket X=[92,112], Y=[30,45], Z=4.2 mm
+    adxl_occ = _find_child(elec_g, "ADXL345_0x53_Base")
+    if adxl_occ:
+        adxl_occ.isGrounded = False
+        for j in list(root.allAsBuiltJoints) + list(root.allJoints):
+            try:
+                if (j.occurrenceOne and j.occurrenceOne.name == adxl_occ.name) or (j.occurrenceTwo and j.occurrenceTwo.name == adxl_occ.name):
+                    j.isSuppressed = True
+            except Exception:
+                pass
+        bb_a = _bb_mm(adxl_occ)
+        cx_a = 0.5 * (bb_a["x"][0] + bb_a["x"][1])
+        cy_a = 0.5 * (bb_a["y"][0] + bb_a["y"][1])
+        z0_a = bb_a["z"][0]
+        ta = adxl_occ.transform2.copy()
+        ta.translation = adsk.core.Vector3D.create(
+            ta.translation.x + (102.0 - cx_a) / 10.0,
+            ta.translation.y + (37.5 - cy_a) / 10.0,
+            ta.translation.z + (4.2 - z0_a) / 10.0,
+        )
+        adxl_occ.transform2 = ta
+
+    # 5) Seat ESP32_DevKit:1 onto U1A/U1B sockets (center X=-7.80, Y=-4.64, Z_bottom=19.3 mm, long axis along Y)
+    esp_occ = _find_child(elec_g, "ESP32_DevKit")
+    if esp_occ:
+        esp_occ.isGrounded = False
+        for j in list(root.allAsBuiltJoints) + list(root.allJoints):
+            try:
+                if (j.occurrenceOne and j.occurrenceOne.name == esp_occ.name) or (j.occurrenceTwo and j.occurrenceTwo.name == esp_occ.name):
+                    j.isSuppressed = True
+            except Exception:
+                pass
+        bb_e = _bb_mm(esp_occ)
+        # Rotate 90 deg around Z if currently wider in X than Y
+        if bb_e["dx"] > bb_e["dy"]:
+            te = esp_occ.transform2.copy()
+            cx_e = 0.5 * (bb_e["x"][0] + bb_e["x"][1]) / 10.0
+            cy_e = 0.5 * (bb_e["y"][0] + bb_e["y"][1]) / 10.0
+            cz_e = bb_e["z"][0] / 10.0
+            rot_z = adsk.core.Matrix3D.create()
+            rot_z.setToRotation(math.pi / 2.0, adsk.core.Vector3D.create(0, 0, 1), adsk.core.Point3D.create(cx_e, cy_e, cz_e))
+            te.transformBy(rot_z)
+            esp_occ.transform2 = te
+            bb_e = _bb_mm(esp_occ)
+        cx_e = 0.5 * (bb_e["x"][0] + bb_e["x"][1])
+        cy_e = 0.5 * (bb_e["y"][0] + bb_e["y"][1])
+        z0_e = bb_e["z"][0]
+        te = esp_occ.transform2.copy()
+        te.translation = adsk.core.Vector3D.create(
+            te.translation.x + (-7.80 - cx_e) / 10.0,
+            te.translation.y + (-4.64 - cy_e) / 10.0,
+            te.translation.z + (sock_z_top - z0_e) / 10.0,
+        )
+        esp_occ.transform2 = te
+
+    # 6) Hide superseded 26.7x24.2 mm A4988 breakout-shield carriers (our Carrier PCB replaces those shields!)
+    #    and seat 6x true-scale 15.24x20.32 mm A4988 StepSticks + 9x9x5 mm heatsinks DEAD FLUSH on sock_z_top!
+    for drv in elec_g.childOccurrences:
+        if "42 Correct A4988" in drv.name:
+            drv.isLightBulbOn = False
+
+    a4988_bbs = []
+    sticks_occ = _find_child(elec_g, "A4988_StepSticks_J1_to_J6", visible_only=False)
+    if sticks_occ is None:
+        new_occ = elec_g.component.occurrences.addNewComponent(adsk.core.Matrix3D.create())
+        new_occ.component.name = "A4988_StepSticks_J1_to_J6"
+        sc = new_occ.component
+        for idx in range(6):
+            cx = 15.55 + idx * 16.0
+            cy = -3.39
+            _add_box_body(sc, cx - 7.62, cx + 7.62, cy - 10.16, cy + 10.16, sock_z_top, sock_z_top + 1.6, f"A4988_J{idx+1}_PCB")
+            _add_box_body(sc, cx - 4.5, cx + 4.5, cy - 4.5, cy + 4.5, sock_z_top + 1.6, sock_z_top + 6.6, f"A4988_J{idx+1}_Heatsink")
+        sticks_occ = _find_child(elec_g, "A4988_StepSticks_J1_to_J6", visible_only=False)
+    else:
+        sticks_occ.isGrounded = False
+        bb_s = _bb_mm(sticks_occ)
+        if abs(bb_s["z"][0] - sock_z_top) > 0.02:
+            ts = sticks_occ.transform2.copy()
+            ts.translation = adsk.core.Vector3D.create(
+                ts.translation.x,
+                ts.translation.y,
+                ts.translation.z + (sock_z_top - bb_s["z"][0]) / 10.0,
+            )
+            sticks_occ.transform2 = ts
+    sticks_occ.isLightBulbOn = True
+    a4988_bbs.append({"name": sticks_occ.name, "bb_mm": _bb_mm(sticks_occ)})
+
+    # 6b) Add 4x M3x8 pan-head mounting screws clamping the FR-4 board (Z=10.71 mm top) to the 4x standoffs
+    hw_g = _top_group(root, "Hardware")
+    fast_occ = _find_child(hw_g, "Plinth_and_Joint_Fasteners")
+    if fast_occ:
+        fc = fast_occ.component
+        fr4_top = fr4_bb["z"][1]
+        for idx, (sx_mm, sy_mm) in enumerate(((-32.0, 19.0), (102.0, 19.0), (-32.0, -61.0), (102.0, -61.0)), 1):
+            sname = f"M3_Carrier_PCB_Screw_{idx}"
+            if not any(b.name == sname for b in fc.bRepBodies):
+                _add_cyl_body(fc, sx_mm, sy_mm, 1.45, 5.0, fr4_top, sname)
+                _add_cyl_body(fc, sx_mm, sy_mm, 2.75, fr4_top, fr4_top + 2.0, f"{sname}_Head")
+
+    # ALWAYS Capture Position before locking asBuiltJoints!
+    if design.snapshots.hasPendingSnapshot:
+        design.snapshots.add()
+
+    # Create fresh V3 rigid joints at the exact flush post-snapshot positions (keep stale joints suppressed!)
+    existing_by_name = {j.name: j for j in root.allAsBuiltJoints}
+    for jname, occ_a, occ_b in (
+        ("Rigid_Armothy_Carrier_PCB_V3", pcb_occ, bottom_occ),
+        ("Rigid_A4988_StepSticks_On_PCB_V3", sticks_occ, pcb_occ),
+        ("Rigid_ESP32_On_Carrier_PCB_V3", esp_occ, pcb_occ),
+        ("Rigid_ADXL345_Base_Relocated_V3", adxl_occ, bottom_occ),
+    ):
+        if occ_a and occ_b and jname not in existing_by_name:
+            j_in = root.asBuiltJoints.createInput(occ_a, occ_b, None)
+            j_in.setAsRigidJointMotion()
+            j = root.asBuiltJoints.add(j_in)
+            j.name = jname
+
+    # 7) Add 4x printed M3 Carrier PCB standoffs (Z=4.2..9.2 mm, Ø6.8 mm OD, Ø2.9 mm pilot bore) on Base_Bottom_Plate
+    bp_comp = bottom_occ.component
+    bp_body = bp_comp.bRepBodies.item(0)
+    standoff_coords_cm = [(-3.2, 1.9), (10.2, 1.9), (-3.2, -6.1), (10.2, -6.1)]
+    if not any(f.name == "Carrier_PCB_M3_Standoffs" for f in bp_comp.features.extrudeFeatures):
+        sk_boss = bp_comp.sketches.add(bp_comp.xYConstructionPlane)
+        for sx, sy in standoff_coords_cm:
+            sk_boss.sketchCurves.sketchCircles.addByCenterRadius(adsk.core.Point3D.create(sx, sy, 0.0), 0.34)
+        profs = adsk.core.ObjectCollection.create()
+        for i in range(sk_boss.profiles.count):
+            profs.add(sk_boss.profiles.item(i))
+        ext_in = bp_comp.features.extrudeFeatures.createInput(
+            profs, adsk.fusion.FeatureOperations.JoinFeatureOperation
+        )
+        ext_in.startExtent = adsk.fusion.OffsetStartDefinition.create(adsk.core.ValueInput.createByReal(0.4))
+        ext_in.setDistanceExtent(False, adsk.core.ValueInput.createByReal(0.52))
+        ext_in.participantBodies = [bp_body]
+        f_boss = bp_comp.features.extrudeFeatures.add(ext_in)
+        f_boss.name = "Carrier_PCB_M3_Standoffs"
+
+        # Cut Ø2.9 mm M3 pilot bores (Z=4.2..9.2 mm)
+        sk_hole = bp_comp.sketches.add(bp_comp.xYConstructionPlane)
+        for sx, sy in standoff_coords_cm:
+            sk_hole.sketchCurves.sketchCircles.addByCenterRadius(adsk.core.Point3D.create(sx, sy, 0.0), 0.145)
+        hprofs = adsk.core.ObjectCollection.create()
+        for i in range(sk_hole.profiles.count):
+            hprofs.add(sk_hole.profiles.item(i))
+        h_in = bp_comp.features.extrudeFeatures.createInput(
+            hprofs, adsk.fusion.FeatureOperations.CutFeatureOperation
+        )
+        h_in.startExtent = adsk.fusion.OffsetStartDefinition.create(adsk.core.ValueInput.createByReal(0.42))
+        h_in.setDistanceExtent(False, adsk.core.ValueInput.createByReal(0.55))
+        h_in.participantBodies = [bp_body]
+        f_hole = bp_comp.features.extrudeFeatures.add(h_in)
+        f_hole.name = "Carrier_PCB_M3_Standoff_Bores"
+
+    cnt, errs, warns = _timeline_health(design)
+    return {
+        "pcb_bb_mm": _bb_mm(pcb_occ),
+        "fr4_bb_mm": fr4_bb,
+        "sock_z_top_mm": sock_z_top,
+        "esp32_bb_mm": _bb_mm(esp_occ) if esp_occ else None,
+        "adxl_bb_mm": _bb_mm(adxl_occ) if adxl_occ else None,
+        "a4988_bbs": a4988_bbs,
+        "bottom_plate_bodies": bp_comp.bRepBodies.count,
+        "timeline_count": cnt,
+        "timeline_errors": errs,
+        "timeline_warnings": warns,
+    }
+
+
+def verify_carrier_pcb_fit(design: adsk.fusion.Design) -> dict:
+    """Run live B-Rep interference checks on the mounted Carrier PCB & relocated boards,
+    and capture close-up open-plinth and assembled verification views."""
+    app = adsk.core.Application.get()
+    root = design.rootComponent
+    base_g = _top_group(root, "Base")
+    elec_g = _top_group(root, "Electronics")
+    plinth = _find_child(base_g, "Base_Plinth_and_J1_60T_Housing")
+    bottom = _find_child(base_g, "Base_Bottom_Plate")
+    pcb = _find_child(elec_g, "Armothy_Carrier_PCB_v2") or _find_child(elec_g, "Armothy_Carrier_PCB_v1")
+    pi5 = _find_child(elec_g, "existing_populated_pi")
+    uln = _find_child(elec_g, "ULN2003_Gripper_Driver")
+    fan = _find_child(elec_g, "A4988_Cooling_Fan_4010")
+    esp = _find_child(elec_g, "ESP32_DevKit")
+    adxl = _find_child(elec_g, "ADXL345_0x53_Base")
+    lm_list = [c for c in elec_g.childOccurrences if c.isLightBulbOn and "40 Saved LM2596" in c.name]
+
+    def _pair_int(a, b) -> float:
+        if not a or not b:
+            return -1.0
+        col = adsk.core.ObjectCollection.create()
+        col.add(a)
+        col.add(b)
+        inp = design.createInterferenceInput(col)
+        inp.areCoincidentFacesIncluded = False
+        res = design.analyzeInterference(inp)
+        vol = 0.0
+        for k in range(res.count):
+            try:
+                it = res.item(k)
+                e1 = it.entityOne.assemblyContext
+                e2 = it.entityTwo.assemblyContext
+                # Ignore intra-component self-interference (e.g. pin inside hole in imported STEP)
+                p1 = e1.fullPathName.split("+")[0:2] if e1 else []
+                p2 = e2.fullPathName.split("+")[0:2] if e2 else []
+                if p1 == p2:
+                    continue
+                vol += it.interferenceBody.volume * 1000.0
+            except Exception:
+                pass
+        return round(vol, 3)
+
+    pairs = {
+        "pcb_vs_plinth_mm3": _pair_int(pcb, plinth),
+        "pcb_vs_bottom_plate_mm3": _pair_int(pcb, bottom),
+        "pcb_vs_pi5_mm3": _pair_int(pcb, pi5),
+        "pcb_vs_uln2003_mm3": _pair_int(pcb, uln),
+        "pcb_vs_fan_mm3": _pair_int(pcb, fan),
+        "pcb_vs_lm2596_5v_mm3": _pair_int(pcb, lm_list[0]) if len(lm_list) >= 1 else -1.0,
+        "pcb_vs_lm2596_3v3_mm3": _pair_int(pcb, lm_list[1]) if len(lm_list) >= 2 else -1.0,
+        "esp32_vs_plinth_mm3": _pair_int(esp, plinth),
+        "adxl_vs_plinth_mm3": _pair_int(adxl, plinth),
+        "adxl_vs_lm2596_5v_mm3": _pair_int(adxl, lm_list[0]) if len(lm_list) >= 1 else -1.0,
+    }
+
+    # Capture clear interior bay views (temporarily hide plinth & upper arm segments, then restore!)
+    vp = app.activeViewport
+    VIEW_DIR.mkdir(parents=True, exist_ok=True)
+    orig_cam = vp.camera
+    saved = {}
+    seg_g = _top_group(root, "Segment")
+    grip_g = _top_group(root, "Grip")
+    accent = _find_child(base_g, "Base_Yellow_Accent_Ring")
+    sun = _find_child(base_g, "J1_12T_Sun_Gear")
+    hide_list = [o for o in (plinth, seg_g, grip_g, accent, sun) if o is not None]
+    orig_vis = [o.isLightBulbOn for o in hide_list]
+    try:
+        for o in hide_list:
+            o.isLightBulbOn = False
+        adsk.doEvents()
+        open_views = {
+            "pcb_bay_top": (adsk.core.Point3D.create(3.0, -1.0, 36.0), adsk.core.Point3D.create(3.0, -1.0, 1.5), adsk.core.Vector3D.create(0.0, 1.0, 0.0)),
+            "pcb_bay_iso": (adsk.core.Point3D.create(18.0, -26.0, 16.0), adsk.core.Point3D.create(2.5, -1.5, 1.4), adsk.core.Vector3D.create(0.0, 0.0, 1.0)),
+            "pcb_bay_side": (adsk.core.Point3D.create(3.5, -24.0, 2.2), adsk.core.Point3D.create(3.5, -2.0, 1.4), adsk.core.Vector3D.create(0.0, 0.0, 1.0)),
+        }
+        for name, (eye, target, up) in open_views.items():
+            cam = vp.camera
+            cam.isSmoothTransition = False
+            cam.eye = eye
+            cam.target = target
+            cam.upVector = up
+            vp.camera = cam
+            vp.refresh()
+            adsk.doEvents()
+            p = VIEW_DIR / f"{name}.png"
+            vp.saveAsImageFile(str(p), 1200, 900)
+            saved[name] = str(p)
+    finally:
+        for o, v in zip(hide_list, orig_vis):
+            o.isLightBulbOn = v
+        orig_cam.isSmoothTransition = False
+        vp.camera = orig_cam
+        vp.refresh()
+        adsk.doEvents()
+
+    cnt, errs, warns = _timeline_health(design)
+    return {
+        "brep_pairs": pairs,
+        "views": saved,
+        "timeline_count": cnt,
+        "timeline_errors": errs,
+        "timeline_warnings": warns,
+    }
+
+
+def inspect_pcb_and_plinth_exact(design: adsk.fusion.Design) -> dict:
+    """Inspect exact world bounding boxes of the FR-4 PCB body, 1x8 & 1x19 female header sockets
+    inside Armothy_Carrier_PCB_v1, and every body in Plinth_and_Joint_Fasteners:1."""
+    root = design.rootComponent
+    elec_g = _top_group(root, "Electronics")
+    hw_g = _top_group(root, "Hardware")
+    pcb = _find_child(elec_g, "Armothy_Carrier_PCB_v2") or _find_child(elec_g, "Armothy_Carrier_PCB_v1")
+    fr4_bb = None
+    sock_1x8 = []
+    sock_1x19 = []
+    if pcb:
+        # Walk all sub-occurrences & bodies inside pcb
+        stack = [pcb]
+        while stack:
+            cur = stack.pop()
+            for i in range(cur.bRepBodies.count):
+                b = cur.bRepBodies.item(i)
+                bb = _bb_mm(b)
+                if not bb:
+                    continue
+                if bb["dx"] > 135.0 and bb["dy"] > 80.0 and bb["dz"] < 3.0:
+                    fr4_bb = {"occ": cur.name, "body": b.name, "bb_mm": bb}
+            for ch in cur.childOccurrences:
+                nm = ch.name.lower()
+                bb = _bb_mm(ch)
+                if bb and ("pinsocket_1x08" in nm or (1.5 <= bb["dx"] <= 4.0 and 18.0 <= bb["dy"] <= 23.0 and bb["dz"] >= 7.0)):
+                    sock_1x8.append({"name": ch.name, "bb_mm": bb})
+                elif bb and ("pinsocket_1x19" in nm or (1.5 <= bb["dx"] <= 4.0 and 45.0 <= bb["dy"] <= 52.0 and bb["dz"] >= 7.0)):
+                    sock_1x19.append({"name": ch.name, "bb_mm": bb})
+                stack.append(ch)
+    sock_1x8.sort(key=lambda d: d["bb_mm"]["x"][0])
+    sock_1x19.sort(key=lambda d: d["bb_mm"]["x"][0])
+
+    fasteners = []
+    fast_occ = _find_child(hw_g, "Plinth_and_Joint_Fasteners")
+    if fast_occ:
+        for i in range(fast_occ.bRepBodies.count):
+            b = fast_occ.bRepBodies.item(i)
+            fasteners.append({"name": b.name, "visible": b.isLightBulbOn, "bb_mm": _bb_mm(b)})
+
+    return {
+        "pcb_full_bb": _bb_mm(pcb) if pcb else None,
+        "fr4_body": fr4_bb,
+        "sock_1x8_count": len(sock_1x8),
+        "sock_1x8": sock_1x8,
+        "sock_1x19_count": len(sock_1x19),
+        "sock_1x19": sock_1x19,
+        "fasteners": fasteners,
+    }
+
+
+def render_docs_media(design: adsk.fusion.Design, out_dir_str: str | None = None) -> dict:
+    """Capture fresh canonical Armothy 6-DOF documentation renders from live Fusion 360.
+
+    Removes previous generated armothy-*.png files in out_dir (preserving user source art
+    such as 'Armothy copy.jpg') before capturing the latest views. Restores all visibility,
+    section analysis, and camera state before returning.
+    """
+    app = adsk.core.Application.get()
+    vp = app.activeViewport
+    root = design.rootComponent
+    out_dir = Path(out_dir_str).resolve() if out_dir_str else (REPO_ROOT / ".armothy-runtime" / "docs-media-staging")
+    if REPO_ROOT.resolve() not in out_dir.parents and out_dir != REPO_ROOT.resolve():
+        raise RuntimeError(f"Refusing to write outside repo: {out_dir}")
+    out_dir.mkdir(parents=True, exist_ok=True)
+
+    generated_names = [
+        "armothy-6dof-hero.png",
+        "armothy-6dof-hero-cutout.png",
+        "armothy-6dof-reach-pose.png",
+        "armothy-6dof-banner.png",
+        "armothy-6dof-banner-cutout.png",
+        "armothy-6dof-yz-section.png",
+        "armothy-plinth-electronics-iso.png",
+        "armothy-plinth-electronics-top.png",
+        "armothy-wrist-gripper-closeup.png",
+    ]
+    for fn in generated_names:
+        p = out_dir / fn
+        if p.exists():
+            p.unlink()
+
+    base_g = _top_group(root, "Base")
+    seg_g = _top_group(root, "Segment")
+    grip_g = _top_group(root, "Grip")
+    hw_g = _top_group(root, "Hardware")
+    plinth = _find_child(base_g, "Base_Plinth_and_J1_60T_Housing")
+    accent = _find_child(base_g, "Base_Yellow_Accent_Ring")
+    sun = _find_child(base_g, "J1_12T_Sun_Gear")
+
+    def _snap(eye, target, up, fname, w=1600, h=1200, view_extents: float | None = None):
+        cam = vp.camera
+        cam.isSmoothTransition = False
+        cam.eye = eye
+        cam.target = target
+        cam.upVector = up
+        if view_extents is not None:
+            cam.viewExtents = view_extents
+        vp.camera = cam
+        vp.refresh()
+        adsk.doEvents()
+        p = out_dir / fname
+        vp.saveAsImageFile(str(p), w, h)
+        return str(p)
+
+    joints = _get_arm_joints(root)
+    orig_pose = {k: math.degrees(j.jointMotion.rotationValue) for k, j in joints.items() if hasattr(j.jointMotion, "rotationValue")}
+    orig_cam = vp.camera
+    saved = {}
+    toggle_list = [o for o in (plinth, seg_g, grip_g, accent, sun, hw_g) if o is not None]
+    orig_vis = [o.isLightBulbOn for o in toggle_list]
+    saved_jvis = _set_all_joints_visibility(root, False)
+    # Turn OFF any pre-existing user Section Analysis so non-section renders are 100% solid!
+    for i in range(design.analyses.sectionAnalyses.count):
+        try:
+            design.analyses.sectionAnalyses.item(i).isLightBulbOn = False
+        except Exception:
+            pass
+    design.analyses.isLightBulbOn = False
+    sec_analysis = None
+    try:
+        # 1) Articulated 6-DOF hero shot (clean studio pose, full robot inside bounds with margin!)
+        _set_joint_deg(joints, {"J1": 25.0, "J2": 28.0, "J3": -58.0, "J4": 30.0, "J5": 20.0, "J6": 0.0, "GRIP": 80.0})
+        adsk.doEvents()
+        saved["armothy-6dof-hero.png"] = _snap(
+            adsk.core.Point3D.create(145.0, -185.0, 80.0),
+            adsk.core.Point3D.create(0.0, 0.0, 34.0),
+            adsk.core.Vector3D.create(0.0, 0.0, 1.0),
+            "armothy-6dof-hero.png",
+            view_extents=138.0,
+        )
+
+        # 1b) Dynamic opposite-reach articulated pose (full robot inside bounds with margin!)
+        _set_joint_deg(joints, {"J1": -35.0, "J2": -22.0, "J3": 65.0, "J4": -40.0, "J5": -30.0, "J6": 45.0, "GRIP": 135.0})
+        adsk.doEvents()
+        saved["armothy-6dof-reach-pose.png"] = _snap(
+            adsk.core.Point3D.create(145.0, -185.0, 80.0),
+            adsk.core.Point3D.create(0.0, 0.0, 34.0),
+            adsk.core.Vector3D.create(0.0, 0.0, 1.0),
+            "armothy-6dof-reach-pose.png",
+            view_extents=138.0,
+        )
+
+        # 1c) Iconic wide front-on banner pose (reaching left, elbow high, gripper pointing straight down!)
+        _set_joint_deg(joints, {"J1": 0.0, "J2": -62.0, "J3": -58.0, "J4": 30.0, "J5": -90.0, "J6": 90.0, "GRIP": 0.0})
+        adsk.doEvents()
+        saved["armothy-6dof-banner.png"] = _snap(
+            adsk.core.Point3D.create(-14.0, -140.0, 24.0),
+            adsk.core.Point3D.create(-14.0, 0.0, 16.0),
+            adsk.core.Vector3D.create(0.0, 0.0, 1.0),
+            "armothy-6dof-banner.png",
+            w=1920,
+            h=900,
+            view_extents=56.0,
+        )
+
+        # Restore upright zero pose for wrist close-up & YZ cross-section
+        _set_joint_deg(joints, orig_pose)
+        adsk.doEvents()
+
+        # 2) Wrist & gripper close-up (auto-framed around Grip bounding box)
+        gbb = _bb_mm(grip_g) if grip_g else None
+        if gbb:
+            gx = 0.5 * (gbb["x"][0] + gbb["x"][1]) / 10.0
+            gy = 0.5 * (gbb["y"][0] + gbb["y"][1]) / 10.0
+            gz = 0.5 * (gbb["z"][0] + gbb["z"][1]) / 10.0
+        else:
+            gx, gy, gz = 0.0, 0.0, 62.0
+        saved["armothy-wrist-gripper-closeup.png"] = _snap(
+            adsk.core.Point3D.create(gx + 18.0, gy - 22.0, gz + 8.0),
+            adsk.core.Point3D.create(gx, gy, gz - 3.0),
+            adsk.core.Vector3D.create(0.0, 0.0, 1.0),
+            "armothy-wrist-gripper-closeup.png",
+            view_extents=22.0,
+        )
+
+        # 3) Full-height YZ cross-section (native Fusion sectionAnalyses on yZConstructionPlane)
+        try:
+            design.analyses.isLightBulbOn = True
+            sa_in = design.analyses.sectionAnalyses.createInput(root.yZConstructionPlane, 0.0)
+            sec_analysis = design.analyses.sectionAnalyses.add(sa_in)
+            sec_analysis.isLightBulbOn = True
+            adsk.doEvents()
+        except Exception:
+            sec_analysis = None
+        saved["armothy-6dof-yz-section.png"] = _snap(
+            adsk.core.Point3D.create(185.0, 0.0, 36.0),
+            adsk.core.Point3D.create(0.0, 0.0, 36.0),
+            adsk.core.Vector3D.create(0.0, 0.0, 1.0),
+            "armothy-6dof-yz-section.png",
+            view_extents=115.0,
+        )
+        if sec_analysis is not None:
+            try:
+                sec_analysis.deleteMe()
+            except Exception:
+                pass
+            sec_analysis = None
+        design.analyses.isLightBulbOn = False
+
+        # 4) Open-plinth electronics bay top-down & isometric cutaways (unobstructed view of Carrier PCB + all boards)
+        for o in toggle_list:
+            o.isLightBulbOn = False
+        adsk.doEvents()
+        saved["armothy-plinth-electronics-top.png"] = _snap(
+            adsk.core.Point3D.create(0.0, 0.0, 55.0),
+            adsk.core.Point3D.create(0.0, 0.0, 1.0),
+            adsk.core.Vector3D.create(0.0, 1.0, 0.0),
+            "armothy-plinth-electronics-top.png",
+            view_extents=26.0,
+        )
+        saved["armothy-plinth-electronics-iso.png"] = _snap(
+            adsk.core.Point3D.create(24.0, -34.0, 22.0),
+            adsk.core.Point3D.create(0.0, 0.0, 0.5),
+            adsk.core.Vector3D.create(0.0, 0.0, 1.0),
+            "armothy-plinth-electronics-iso.png",
+            view_extents=28.0,
+        )
+    finally:
+        if sec_analysis is not None:
+            try:
+                sec_analysis.deleteMe()
+            except Exception:
+                pass
+        _set_joint_deg(joints, orig_pose)
+        _restore_joints_visibility(saved_jvis)
+        for o, v in zip(toggle_list, orig_vis):
+            o.isLightBulbOn = v
+        orig_cam.isSmoothTransition = False
+        vp.camera = orig_cam
+        vp.refresh()
+        adsk.doEvents()
+
+    cnt, errs, warns = _timeline_health(design)
+    return {"saved": saved, "timeline_count": cnt, "timeline_errors": errs, "timeline_warnings": warns}
+
+
+def import_real_esp32_from_project(design: adsk.fusion.Design, project_hint: str = "WSS-POC-1") -> dict:
+    """Locate the real ESP32 component in Fusion Cloud project/folder matching project_hint
+    (default 'WSS-POC-1'), insert into Electronics:1, hide placeholder ESP32_DevKit:1,
+    seat squarely onto U1A/U1B on Armothy_Carrier_PCB_v2, and lock rigid joint."""
+    app = adsk.core.Application.get()
+    root = design.rootComponent
+    elec_g = _top_group(root, "Electronics")
+    pcb_occ = _find_child(elec_g, "Armothy_Carrier_PCB_v2") or _find_child(elec_g, "Armothy_Carrier_PCB_v1")
+    if not elec_g or not pcb_occ:
+        raise RuntimeError("Missing Electronics or Armothy_Carrier_PCB occurrence")
+
+    # 1) Search Fusion Cloud projects & folders for project_hint and ESP32 file
+    found_files = []
+    def _walk_folder(folder, path_str, depth=0):
+        if depth > 4:
+            return
+        try:
+            for i in range(folder.dataFiles.count):
+                df = folder.dataFiles.item(i)
+                nm = df.name
+                if "esp32" in nm.lower() or "esp-32" in nm.lower() or "devkit" in nm.lower():
+                    found_files.append((path_str + "/" + nm, df))
+            for i in range(folder.dataFolders.count):
+                sub = folder.dataFolders.item(i)
+                _walk_folder(sub, path_str + "/" + sub.name, depth + 1)
+        except Exception:
+            pass
+
+    proj_names = []
+    for i in range(app.data.dataProjects.count):
+        p = app.data.dataProjects.item(i)
+        proj_names.append(p.name)
+        if project_hint.lower() in p.name.lower():
+            _walk_folder(p.rootFolder, p.name)
+    # Also check subfolders named project_hint inside active project if not found yet
+    if not found_files and app.data.activeProject:
+        rf = app.data.activeProject.rootFolder
+        for i in range(rf.dataFolders.count):
+            sub = rf.dataFolders.item(i)
+            if project_hint.lower() in sub.name.lower():
+                _walk_folder(sub, f"{app.data.activeProject.name}/{sub.name}")
+
+    if not found_files:
+        return {"found": False, "projects_seen": proj_names, "matches": []}
+
+    chosen_path, chosen_df = found_files[0]
+
+    # 2) Insert into Electronics:1 (idempotent if already inserted)
+    real_esp = None
+    for c in elec_g.childOccurrences:
+        if chosen_df.name.lower() in c.name.lower() and c.name != "ESP32_DevKit:1":
+            real_esp = c
+            break
+    if real_esp is None:
+        real_esp = elec_g.component.occurrences.addByInsert(chosen_df, adsk.core.Matrix3D.create(), True)
+        adsk.doEvents()
+        for c in elec_g.childOccurrences:
+            if chosen_df.name.lower() in c.name.lower() and c.name != "ESP32_DevKit:1":
+                real_esp = c
+                break
+
+    # Suppress any stale rigid joint on real_esp before moving
+    for j in list(root.allAsBuiltJoints):
+        if j.name in ("Rigid_Real_ESP32_On_Carrier_PCB", "Rigid_Real_ESP32_On_Carrier_PCB_V2"):
+            j.isSuppressed = True
+
+    # Hide placeholder green block ESP32_DevKit:1 (NEVER deleteMe!)
+    old_esp = _find_child(elec_g, "ESP32_DevKit", visible_only=False)
+    if old_esp and old_esp.name != real_esp.name:
+        old_esp.isLightBulbOn = False
+    real_esp.isLightBulbOn = True
+
+    # Helper to compute union bounding box across all visible bodies inside real_esp
+    def _deep_bb_mm(occ):
+        xs, ys, zs = [], [], []
+        st = [occ]
+        while st:
+            cur = st.pop()
+            for i in range(cur.bRepBodies.count):
+                b = cur.bRepBodies.item(i)
+                if b.isLightBulbOn:
+                    bb_b = _bb_mm(b)
+                    if bb_b and (bb_b["dx"] > 0.01 or bb_b["dy"] > 0.01 or bb_b["dz"] > 0.01):
+                        xs.extend(bb_b["x"]); ys.extend(bb_b["y"]); zs.extend(bb_b["z"])
+            for ch in cur.childOccurrences:
+                if ch.isLightBulbOn:
+                    st.append(ch)
+        if not xs:
+            return _bb_mm(occ)
+        return {
+            "x": [round(min(xs), 2), round(max(xs), 2)],
+            "y": [round(min(ys), 2), round(max(ys), 2)],
+            "z": [round(min(zs), 2), round(max(zs), 2)],
+            "dx": round(max(xs) - min(xs), 2),
+            "dy": round(max(ys) - min(ys), 2),
+            "dz": round(max(zs) - min(zs), 2),
+        }
+
+    # 3) Measure exact U1A/U1B socket center & top Z on Armothy_Carrier_PCB_v2
+    u_bbs = []
+    stack = [pcb_occ]
+    while stack:
+        cur = stack.pop()
+        for ch in cur.childOccurrences:
+            if "pinsocket_1x19" in ch.name.lower():
+                bb = _bb_mm(ch)
+                if bb:
+                    u_bbs.append(bb)
+            stack.append(ch)
+    if u_bbs:
+        u_cx = 0.5 * (min(b["x"][0] for b in u_bbs) + max(b["x"][1] for b in u_bbs))
+        u_cy = 0.5 * (min(b["y"][0] for b in u_bbs) + max(b["y"][1] for b in u_bbs))
+        u_z_top = max(b["z"][1] for b in u_bbs)
+    else:
+        u_cx, u_cy, u_z_top = -7.80, -4.64, 19.30
+
+    # Orient real ESP32 flat in XY with long axis along Y (~55 mm in Y, ~28 mm in X)
+    real_esp.isGrounded = False
+    bb = _deep_bb_mm(real_esp)
+    # If standing upright (dz > dx and dz > dy), lay flat into XY
+    if bb["dz"] > bb["dx"] and bb["dz"] > bb["dy"]:
+        t = real_esp.transform2.copy()
+        rot = adsk.core.Matrix3D.create()
+        rot.setToRotation(math.pi / 2.0, adsk.core.Vector3D.create(1, 0, 0), adsk.core.Point3D.create(0, 0, 0))
+        t.transformBy(rot)
+        real_esp.transform2 = t
+        bb = _deep_bb_mm(real_esp)
+    # If wider in X than Y, rotate 90 deg around Z so long axis runs along Y
+    if bb["dx"] > bb["dy"]:
+        t = real_esp.transform2.copy()
+        cx = 0.5 * (bb["x"][0] + bb["x"][1]) / 10.0
+        cy = 0.5 * (bb["y"][0] + bb["y"][1]) / 10.0
+        cz = bb["z"][0] / 10.0
+        rot = adsk.core.Matrix3D.create()
+        rot.setToRotation(math.pi / 2.0, adsk.core.Vector3D.create(0, 0, 1), adsk.core.Point3D.create(cx, cy, cz))
+        t.transformBy(rot)
+        real_esp.transform2 = t
+        bb = _deep_bb_mm(real_esp)
+
+    # Seat pins/bottom cleanly onto U1A/U1B (if pins extend ~6 mm down, insert ~5.5 mm into the 8.5 mm female header)
+    cx = 0.5 * (bb["x"][0] + bb["x"][1])
+    cy = 0.5 * (bb["y"][0] + bb["y"][1])
+    z0 = bb["z"][0]
+    pin_insert_mm = 5.5 if bb["dz"] > 10.0 else 0.0
+    t = real_esp.transform2.copy()
+    t.translation = adsk.core.Vector3D.create(
+        t.translation.x + (u_cx - cx) / 10.0,
+        t.translation.y + (u_cy - cy) / 10.0,
+        t.translation.z + ((u_z_top - pin_insert_mm) - z0) / 10.0,
+    )
+    real_esp.transform2 = t
+
+    if design.snapshots.hasPendingSnapshot:
+        design.snapshots.add()
+
+    jname = "Rigid_Real_ESP32_On_Carrier_PCB_V2"
+    if not any(j.name == jname for j in root.allAsBuiltJoints):
+        j_in = root.asBuiltJoints.createInput(real_esp, pcb_occ, None)
+        j_in.setAsRigidJointMotion()
+        j = root.asBuiltJoints.add(j_in)
+        j.name = jname
+
+    cnt, errs, warns = _timeline_health(design)
+    return {
+        "found": True,
+        "chosen_path": chosen_path,
+        "all_matches": [m[0] for m in found_files],
+        "real_esp_name": real_esp.name,
+        "real_esp_bb_mm": _deep_bb_mm(real_esp),
+        "u1_target_mm": [round(u_cx, 2), round(u_cy, 2), round(u_z_top, 2)],
+        "timeline_count": cnt,
+        "timeline_errors": errs,
+        "timeline_warnings": warns,
+    }
+
+
+def _set_all_joints_visibility(root: adsk.fusion.Component, visible: bool) -> list[tuple]:
+    """Toggle joint, sketch, and origin visibility across root and all subcomponents."""
+    saved = []
+    seen = set()
+    comps = [root] + [occ.component for occ in root.allOccurrences]
+    for c in comps:
+        if id(c) in seen:
+            continue
+        seen.add(id(c))
+        try:
+            saved.append((c, c.isJointsFolderLightBulbOn, c.isSketchFolderLightBulbOn, c.isOriginFolderLightBulbOn))
+            c.isJointsFolderLightBulbOn = visible
+            c.isSketchFolderLightBulbOn = visible
+            c.isOriginFolderLightBulbOn = visible
+        except Exception:
+            pass
+    return saved
+
+
+def _restore_joints_visibility(saved: list[tuple]) -> None:
+    for c, jvis, svis, ovis in saved:
+        try:
+            c.isJointsFolderLightBulbOn = jvis
+            c.isSketchFolderLightBulbOn = svis
+            c.isOriginFolderLightBulbOn = ovis
+        except Exception:
+            pass
+
+
+def _get_arm_joints(root: adsk.fusion.Component) -> dict[str, adsk.fusion.Joint]:
+    """Return the 7 actuated arm + gripper joints (checking BOTH allAsBuiltJoints & allJoints)."""
+    mapping = {
+        "J1": "J1 Base Yaw",
+        "J2": "J2 Shoulder Pitch",
+        "J3": "J3 Elbow Pitch",
+        "J4": "J4 Wrist 1 Pitch",
+        "J5": "J5 Wrist 2 Yaw",
+        "J6": "J6 Wrist 3 Tool Roll",
+        "GRIP": "Gripper Pinion",
+    }
+    found = {}
+    for j in list(root.allAsBuiltJoints) + list(root.allJoints):
+        for k, prefix in mapping.items():
+            if k not in found and j.name.startswith(prefix):
+                found[k] = j
+                break
+    return found
+
+
+def _set_joint_deg(joints: dict, pose_deg: dict[str, float]) -> None:
+    for k, deg in pose_deg.items():
+        j = joints.get(k)
+        if j and j.jointMotion and hasattr(j.jointMotion, "rotationValue"):
+            j.jointMotion.rotationValue = math.radians(deg)
+
+
+def style_pcb_black_and_orient_esp32(design: adsk.fusion.Design) -> dict:
+    """Apply accurate appearances:
+      - 6x A4988 StepStick PCBs -> Crimson Red, Heatsinks -> Brushed Silver Aluminum
+      - A4988_Cooling_Fan_4010 -> Matte Black
+      - (Carrier PCB FR-4 + soldermask already styled matte-black)"""
+    app = adsk.core.Application.get()
+    root = design.rootComponent
+    base_g = _top_group(root, "Base")
+    elec_g = _top_group(root, "Electronics")
+    plinth = _find_child(base_g, "Base_Plinth_and_J1_60T_Housing")
+    black_app = plinth.bRepBodies.item(0).appearance if plinth else None
+
+    # Create or reuse custom Crimson Red (A4988 PCB) and Brushed Silver (Heatsink) appearances
+    def _get_or_make_color(name: str, r: int, g: int, b: int):
+        existing = design.appearances.itemByName(name)
+        if existing:
+            return existing
+        lib = app.materialLibraries.itemByName("Fusion Appearance Library")
+        base_mat = None
+        if lib:
+            for cand in ("Paint - Enamel Glossy (Red)", "Plastic - Matte (White)", "Aluminum - Satin"):
+                base_mat = lib.appearances.itemByName(cand)
+                if base_mat:
+                    break
+        if base_mat is None and black_app is not None:
+            base_mat = black_app
+        new_app = design.appearances.addByCopy(base_mat, name)
+        for p in new_app.appearanceProperties:
+            if p.objectType == "adsk::core::ColorProperty" and ("color" in p.name.lower() or "diffuse" in p.name.lower()):
+                try:
+                    p.value = adsk.core.Color.create(r, g, b, 255)
+                except Exception:
+                    pass
+        return new_app
+
+    red_app = _get_or_make_color("Armothy_A4988_Crimson_Red", 198, 36, 36)
+    silver_app = _get_or_make_color("Armothy_Heatsink_Aluminum", 195, 202, 210)
+
+    styled = []
+    sticks_occ = _find_child(elec_g, "A4988_StepSticks_J1_to_J6")
+    if sticks_occ:
+        for i in range(sticks_occ.bRepBodies.count):
+            body = sticks_occ.bRepBodies.item(i)
+            if "PCB" in body.name:
+                body.appearance = red_app
+                styled.append(f"{body.name}->red")
+            elif "Heatsink" in body.name:
+                body.appearance = silver_app
+                styled.append(f"{body.name}->silver")
+
+    fan_occ = _find_child(elec_g, "A4988_Cooling_Fan_4010")
+    if fan_occ and black_app:
+        for i in range(fan_occ.bRepBodies.count):
+            b = fan_occ.bRepBodies.item(i)
+            if b.isLightBulbOn:
+                b.appearance = black_app
+                styled.append(f"Fan/{b.name}->black")
+
+    cnt, errs, warns = _timeline_health(design)
+    return {"styled_bodies": styled, "timeline_errors": errs, "timeline_warnings": warns}
+
+
+def render_motion_frames(design: adsk.fusion.Design, out_dir_str: str | None = None, frames: int = 36) -> dict:
+    """Capture clean, joint-glyph-free motion frame sequences for endless looping GIFs:
+      1) wave_frames/: full 6-DOF coordinated wave & reach loop
+      2) gripper_frames/: J4-J6 wrist roll + 0-40 mm symmetric gripper cycle
+    Always restores original joint poses, visibility, and camera in finally."""
+    app = adsk.core.Application.get()
+    vp = app.activeViewport
+    root = design.rootComponent
+    out_dir = Path(out_dir_str).resolve() if out_dir_str else (REPO_ROOT / ".armothy-runtime" / "docs-media-staging" / "_motion_frames")
+    if REPO_ROOT.resolve() not in out_dir.parents and out_dir != REPO_ROOT.resolve():
+        raise RuntimeError(f"Refusing to write outside repo: {out_dir}")
+    wave_dir = out_dir / "wave"
+    grip_dir = out_dir / "gripper"
+    wave_dir.mkdir(parents=True, exist_ok=True)
+    grip_dir.mkdir(parents=True, exist_ok=True)
+
+    joints = _get_arm_joints(root)
+    orig_pose = {k: math.degrees(j.jointMotion.rotationValue) for k, j in joints.items() if hasattr(j.jointMotion, "rotationValue")}
+    orig_cam = vp.camera
+    saved_jvis = _set_all_joints_visibility(root, False)
+    for i in range(design.analyses.sectionAnalyses.count):
+        try:
+            design.analyses.sectionAnalyses.item(i).isLightBulbOn = False
+        except Exception:
+            pass
+    design.analyses.isLightBulbOn = False
+    try:
+        # 1) Full 6-DOF coordinated wave & reach (seamless 360-deg phase loop, full robot inside bounds!)
+        cam = vp.camera
+        cam.isSmoothTransition = False
+        cam.eye = adsk.core.Point3D.create(145.0, -185.0, 80.0)
+        cam.target = adsk.core.Point3D.create(0.0, 0.0, 34.0)
+        cam.upVector = adsk.core.Vector3D.create(0.0, 0.0, 1.0)
+        cam.viewExtents = 138.0
+        vp.camera = cam
+        for i in range(frames):
+            th = 2.0 * math.pi * i / frames
+            _set_joint_deg(joints, {
+                "J1": 45.0 * math.sin(th),
+                "J2": 22.0 + 18.0 * math.sin(th),
+                "J3": -48.0 - 25.0 * math.cos(th),
+                "J4": 25.0 * math.sin(2.0 * th),
+                "J5": 40.0 * math.cos(th),
+                "J6": 60.0 * math.sin(th),
+                "GRIP": 75.0 * (0.5 - 0.5 * math.cos(2.0 * th)),
+            })
+            adsk.doEvents()
+            vp.refresh()
+            vp.saveAsImageFile(str(wave_dir / f"frame_{i:03d}.png"), 800, 600)
+
+        # 2) Forearm + J4/J5/J6 wrist roll + symmetric 0..40 mm gripper cycle (shows full wrist connection!)
+        _set_joint_deg(joints, {"J1": 0.0, "J2": 20.0, "J3": -45.0, "J4": 25.0, "J5": 0.0, "J6": 0.0, "GRIP": 0.0})
+        adsk.doEvents()
+        grip_g = _top_group(root, "Grip")
+        gbb = _bb_mm(grip_g) if grip_g else None
+        gx = 0.5 * (gbb["x"][0] + gbb["x"][1]) / 10.0 if gbb else 0.0
+        gy = 0.5 * (gbb["y"][0] + gbb["y"][1]) / 10.0 if gbb else 0.0
+        gz = 0.5 * (gbb["z"][0] + gbb["z"][1]) / 10.0 if gbb else 55.0
+        cam = vp.camera
+        cam.isSmoothTransition = False
+        cam.eye = adsk.core.Point3D.create(gx + 34.0, gy - 42.0, gz + 12.0)
+        cam.target = adsk.core.Point3D.create(gx, gy + 4.0, gz - 7.0)
+        cam.upVector = adsk.core.Vector3D.create(0.0, 0.0, 1.0)
+        cam.viewExtents = 48.0
+        vp.camera = cam
+        for i in range(frames):
+            th = 2.0 * math.pi * i / frames
+            _set_joint_deg(joints, {
+                "J4": 25.0 + 15.0 * math.sin(th),
+                "J5": 20.0 * math.sin(th),
+                "J6": 60.0 * math.sin(th),
+                "GRIP": 145.0 * (0.5 - 0.5 * math.cos(th)),
+            })
+            adsk.doEvents()
+            vp.refresh()
+            vp.saveAsImageFile(str(grip_dir / f"frame_{i:03d}.png"), 800, 600)
+    finally:
+        _set_joint_deg(joints, orig_pose)
+        _restore_joints_visibility(saved_jvis)
+        orig_cam.isSmoothTransition = False
+        vp.camera = orig_cam
+        vp.refresh()
+        adsk.doEvents()
+
+    return {"wave_dir": str(wave_dir), "gripper_dir": str(grip_dir), "frames": frames}
+
+
+def fix_j5_j6_saddle_neck(design: adsk.fusion.Design) -> dict:
+    """Eliminate the daylight gap between the vertical J5 cylinder (Z~695 mm) and the curved
+    underside of the horizontal J6 drum (center Z=728 mm, R=32 mm) on J5_Rotating_and_J6_Drum:1
+    by joining a solid Ø64 mm saddle collar from Z=692..728 mm while keeping the J6 motor bay
+    and central wire bore completely clear (0.0 mm³ interference)."""
+    root = design.rootComponent
+    seg_g = _top_group(root, "Segment")
+    hw_g = _top_group(root, "Hardware")
+    j5_occ = _find_child(seg_g, "J5_Rotating_and_J6_Drum")
+    if not j5_occ or j5_occ.bRepBodies.count == 0:
+        raise RuntimeError("Missing J5_Rotating_and_J6_Drum")
+    comp = j5_occ.component
+    body = comp.bRepBodies.item(0)
+
+    # Clean up any prior saddle features if present
+    for fname in (
+        "J5_J6_Saddle_Motor_Pocket_Clear",
+        "J5_J6_Saddle_Neck_Join",
+        "J5_J6_Saddle_Motor_Pocket_Clear_V2",
+        "J5_J6_Saddle_Neck_Join_V2",
+    ):
+        for f in list(comp.features.extrudeFeatures):
+            if f.name == fname:
+                f.deleteMe()
+
+    body = comp.bRepBodies.item(0)
+    wb = j5_occ.boundingBox
+    lb = body.boundingBox
+    dx_off = lb.minPoint.x - wb.minPoint.x
+    dy_off = lb.minPoint.y - wb.minPoint.y
+    dz_off = lb.minPoint.z - wb.minPoint.z
+
+    def _to_local(x_mm, y_mm, z_mm):
+        return adsk.core.Point3D.create(x_mm / 10.0 + dx_off, y_mm / 10.0 + dy_off, z_mm / 10.0 + dz_off)
+
+    if not any(f.name == "J5_J6_Saddle_Neck_Join_V3" for f in comp.features.extrudeFeatures):
+        # 1) Join Ø64 mm saddle collar centered at world (X=0, Y=45 mm) from Z=695.3..728.0 mm
+        #    (starts 0.18 mm above J5 internal optical sensors Z_max=695.12 mm, fuses into J6 drum!)
+        p_c = _to_local(0.0, 45.0, 695.3)
+        p_t = _to_local(0.0, 45.0, 728.0)
+        sk = comp.sketches.add(comp.xYConstructionPlane)
+        c_sk = adsk.core.Point3D.create(p_c.x, p_c.y, 0.0)
+        sk.sketchCurves.sketchCircles.addByCenterRadius(c_sk, 3.2)  # R=32 mm matching J6 drum OD
+        sk.sketchCurves.sketchCircles.addByCenterRadius(c_sk, 0.8)  # Ø16 mm hollow wire bore
+        ring_prof = max([sk.profiles.item(i) for i in range(sk.profiles.count)], key=lambda pr: pr.areaProperties().area)
+        ext_in = comp.features.extrudeFeatures.createInput(ring_prof, adsk.fusion.FeatureOperations.JoinFeatureOperation)
+        z0 = min(p_c.z, p_t.z)
+        dz = abs(p_t.z - p_c.z)
+        ext_in.startExtent = adsk.fusion.OffsetStartDefinition.create(adsk.core.ValueInput.createByReal(z0))
+        ext_in.setDistanceExtent(False, adsk.core.ValueInput.createByReal(dz))
+        ext_in.participantBodies = [body]
+        f_join = comp.features.extrudeFeatures.add(ext_in)
+        f_join.name = "J5_J6_Saddle_Neck_Join_V3"
+
+    if not any(f.name == "J5_J6_Saddle_Motor_Pocket_Clear_V3" for f in comp.features.extrudeFeatures):
+        # 2) Re-clear full J6 motor + JST connector pocket (world X=[-30.0, 21.5], Y=[7.5, 62.5], Z=[706.5, 749.5])
+        p0 = _to_local(-30.0, 7.5, 706.5)
+        p1 = _to_local(21.5, 62.5, 749.5)
+        sk_cut = comp.sketches.add(comp.xYConstructionPlane)
+        sk_cut.sketchCurves.sketchLines.addTwoPointRectangle(
+            adsk.core.Point3D.create(p0.x, p0.y, 0.0),
+            adsk.core.Point3D.create(p1.x, p1.y, 0.0),
+        )
+        c_in = comp.features.extrudeFeatures.createInput(sk_cut.profiles.item(0), adsk.fusion.FeatureOperations.CutFeatureOperation)
+        cz0 = min(p0.z, p1.z)
+        cdz = abs(p1.z - p0.z)
+        c_in.startExtent = adsk.fusion.OffsetStartDefinition.create(adsk.core.ValueInput.createByReal(cz0))
+        c_in.setDistanceExtent(False, adsk.core.ValueInput.createByReal(cdz))
+        c_in.participantBodies = [body]
+        f_cut = comp.features.extrudeFeatures.add(c_in)
+        f_cut.name = "J5_J6_Saddle_Motor_Pocket_Clear_V3"
+
+    # Verify live B-Rep interference against J6 motor, J5 sensors, J6 flange
+    def _pair_vol(occ_b):
+        if not occ_b:
+            return -1.0
+        col = adsk.core.ObjectCollection.create()
+        col.add(j5_occ)
+        col.add(occ_b)
+        inp = design.createInterferenceInput(col)
+        inp.areCoincidentFacesIncluded = False
+        res = design.analyzeInterference(inp)
+        vol = 0.0
+        for k in range(res.count):
+            try:
+                it = res.item(k)
+                e1 = it.entityOne.assemblyContext
+                e2 = it.entityTwo.assemblyContext
+                if e1 and e2 and e1.fullPathName.split("+")[0:2] == e2.fullPathName.split("+")[0:2]:
+                    continue
+                vol += it.interferenceBody.volume * 1000.0
+            except Exception:
+                pass
+        return round(vol, 3)
+
+    j6_motor = _find_child(hw_g, "J6_Creality_42_34_Motor")
+    j5_sens_a = _find_child(hw_g, "J5_H2010_Internal_A")
+    j5_sens_b = _find_child(hw_g, "J5_H2010_Internal_B")
+    j5_sw = _find_child(hw_g, "J5_Ender3_Home_Switch_Internal")
+    j6_flange = _find_child(seg_g, "J6_Tool_Flange_Single_Body")
+
+    # Export updated j5_rotating_and_j6_drum.step
+    em = design.exportManager
+    step_out = REPO_ROOT / "CAD" / "UR_Coaxial" / "parts" / "j4_j5_j6_wrist" / "j5_rotating_and_j6_drum.step"
+    ok_step = em.execute(em.createSTEPExportOptions(str(step_out), comp))
+
+    cnt, errs, warns = _timeline_health(design)
+    return {
+        "j5_bodies": comp.bRepBodies.count,
+        "j5_bb_mm": _bb_mm(j5_occ),
+        "interference_mm3": {
+            "vs_j6_motor": _pair_vol(j6_motor),
+            "vs_j5_sens_a": _pair_vol(j5_sens_a),
+            "vs_j5_sens_b": _pair_vol(j5_sens_b),
+            "vs_j5_switch": _pair_vol(j5_sw),
+            "vs_j6_flange": _pair_vol(j6_flange),
+        },
+        "exported_step": {"ok": bool(ok_step), "bytes": step_out.stat().st_size if step_out.is_file() else 0},
+        "timeline_count": cnt,
+        "timeline_errors": errs,
+        "timeline_warnings": warns,
+    }
+
+
 def run_step(design: adsk.fusion.Design, step: str, params: dict | None = None) -> dict:
     params = params or {}
     if step == "inspect_plinth_and_gripper":
         return inspect_plinth_and_gripper(design)
+    if step == "inspect_plinth_cavity_for_pcb":
+        return inspect_plinth_cavity_for_pcb(design)
+    if step == "inspect_pcb_and_plinth_exact":
+        return inspect_pcb_and_plinth_exact(design)
+    if step == "import_and_mount_carrier_pcb":
+        return import_and_mount_carrier_pcb(design)
+    if step == "import_real_esp32_from_project":
+        return import_real_esp32_from_project(design, project_hint=str(params.get("project_hint", "WSS-POC-1")))
+    if step == "style_pcb_black_and_orient_esp32":
+        return style_pcb_black_and_orient_esp32(design)
+    if step == "fix_j5_j6_saddle_neck":
+        return fix_j5_j6_saddle_neck(design)
+    if step == "render_motion_frames":
+        return render_motion_frames(design, out_dir_str=params.get("out_dir"), frames=int(params.get("frames", 36)))
+    if step == "verify_carrier_pcb_fit":
+        return verify_carrier_pcb_fit(design)
+    if step == "render_docs_media":
+        return render_docs_media(design, out_dir_str=params.get("out_dir"))
     if step == "fix_fan_and_pi_cutout":
         return fix_fan_and_pi_cutout(design)
     if step == "add_second_lm2596_and_holes":

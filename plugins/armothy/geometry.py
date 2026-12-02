@@ -456,6 +456,7 @@ def capture(design,args,out):
             # First assignment may initialize the viewport with its old scale.
             # Apply extents to the bound camera after that initialization.
             bound=viewport.camera
+            bound.cameraType=adsk.core.CameraTypes.OrthographicCameraType
             if not bound.setExtents(side*args.get('width',1600)/args.get('height',1200),side):
                 raise RuntimeError('Viewport rejected bound camera extents')
             bound.isSmoothTransition=False

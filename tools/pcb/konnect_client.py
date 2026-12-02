@@ -67,9 +67,9 @@ def main() -> int:
                 "name": "load_toolset",
                 "arguments": {
                     "name": [
-                        "pcb_board", "pcb_components", "pcb_routing", "verification",
+                        "project", "pcb_board", "pcb_components", "pcb_routing", "verification",
                         "sch_export", "pcb_export", "sch_components", "sch_wiring",
-                        "sch_analysis", "sch_batch", "sch_hierarchy", "library",
+                        "sch_analysis", "sch_batch", "sch_hierarchy", "library", "design_review",
                     ]
                 },
             },
@@ -78,6 +78,20 @@ def main() -> int:
             names = set(sys.argv[2:])
             result = rpc("tools/list", {})
             print(json.dumps([t["name"] for t in result["tools"] if not names or t["name"] in names]))
+        elif sys.argv[1] == "schema":
+            names = set(sys.argv[2:])
+            result = rpc("tools/list", {})
+            print(json.dumps({t["name"]: t.get("inputSchema") for t in result["tools"] if not names or t["name"] in names}, indent=2))
+        elif sys.argv[1] == "batch":
+            calls = json.loads(Path(sys.argv[2]).read_text()) if len(sys.argv) > 2 and sys.argv[2] != "-" else json.loads(sys.stdin.read())
+            outputs = []
+            for idx, call in enumerate(calls):
+                res = rpc("tools/call", {"name": call["tool"], "arguments": call.get("args", {})})
+                texts = [item["text"] for item in res.get("content", []) if item.get("type") == "text"]
+                outputs.append({"idx": idx, "tool": call["tool"], "isError": bool(res.get("isError")), "text": "\n".join(texts)})
+                if res.get("isError"):
+                    break
+            print(json.dumps(outputs, indent=2))
         else:
             args = json.loads(sys.argv[2]) if len(sys.argv) > 2 else {}
             if args.get("board") == "carrier":

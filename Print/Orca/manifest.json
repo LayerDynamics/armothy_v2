@@ -93,13 +93,13 @@
       "file": "../../CAD/UR_Coaxial/parts/base_j1/base_bottom_plate.step",
       "quantity": 1,
       "filament_group": "matte_black",
-      "sha256": "b32425bb4109c909cf229060ce415dbdb5a8ac0179ca0077a203cdfc6d89b801"
+      "sha256": "b77ea8711f26aa80a258d61734b0f26310fb0e8ddb7257bda39b1b082130cede"
     },
     "base_plinth_and_j1_housing": {
       "file": "../../CAD/UR_Coaxial/parts/base_j1/base_plinth_and_j1_housing.step",
       "quantity": 1,
       "filament_group": "matte_black",
-      "sha256": "5c7a1bb5ceb25f77a3b29ff44d886724ce3b88c62f6fffdf829bf1cbb685e02d"
+      "sha256": "cd89c7099540751e96c17c9c18decf55d36cbe271a32d52709fc49f11b17b409"
     },
     "base_turret_accent_ring": {
       "file": "../../CAD/UR_Coaxial/parts/base_j1/base_turret_accent_ring.step",
@@ -309,7 +309,7 @@
       "file": "../../CAD/UR_Coaxial/parts/j4_j5_j6_wrist/j5_rotating_and_j6_drum.step",
       "quantity": 1,
       "filament_group": "matte_black",
-      "sha256": "92166183a9b56a22391346f9e6e8168d1bfe6de43425b4e7c7ed15e4346d5c41"
+      "sha256": "02d6f13ac93bb637ada0aed2fcfa6b7bc8b97397f27c18b1f5bc01ebd844c3ce"
     },
     "j6_rear_end_cap": {
       "file": "../../CAD/UR_Coaxial/parts/j4_j5_j6_wrist/j6_rear_end_cap.step",
@@ -375,13 +375,13 @@
       "file": "../../CAD/UR_Coaxial/parts/base_j1/Base_Foot_Rail_Front.step",
       "quantity": 1,
       "filament_group": "matte_black",
-      "sha256": "865b4eb5ee9a3117721065726ad4024fd3b214c448a88a081a78f679d6e54a64"
+      "sha256": "ae421877e3e8811421c34760e051df357dde0a012e8168a88a969a6d5270f72e"
     },
     "base_foot_rail_rear": {
       "file": "../../CAD/UR_Coaxial/parts/base_j1/Base_Foot_Rail_Rear.step",
       "quantity": 1,
       "filament_group": "matte_black",
-      "sha256": "d0249409729b4fac995cfe66f3e1d5daae8440ad90f263a8ce21182ac566f91a"
+      "sha256": "c21609ab8cac0b2e1aa3ef88bf5cfb132a4033c64d98d821ce44f369234dddcf"
     }
   },
   "print_file_quantities": {

@@ -9,3 +9,15 @@ tools/pcb/Konnect/
 .DS_Store
 __pycache__/
 *.pyc
+
+# Local-only handoff & publication notes (kept on disk, excluded from git)
+Docs/hackaday-project.md
+Docs/HANDOFF_UR_COAXIAL.md
+HANDOFF_COMPLETE.md
+Docs/media/Armothy copy.jpg
+
+# KiCad local lockfiles, auto-backups, GUI state, and plugin logs
+*-backups/
+*.lck
+*.kicad_prl
+*kleplace.log

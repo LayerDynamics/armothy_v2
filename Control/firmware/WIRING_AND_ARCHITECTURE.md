@@ -101,6 +101,7 @@ Avoids boot-strapping pins (`0, 2, 12, 15`) and internal flash pins (`6–11`).
 | **J6 Optical Encoder A / B** | `16` / `20` | `36` / `38` | Input | `3.3 V` `H2010/LM393` internal 96-slot disk |
 | **J3 / J4 / J5 / J6 Home Switches** | `4`, `24`, `25`, `8` | `7`, `18`, `22`, `24` | Input | Internal pull-up, active LOW to GND |
 | **Gripper Home Switch** | `7` | `26` | Input | Internal `-Z` cavity inside `Gripper_Housing`, active LOW to GND |
+| **Optional External E-Stop (`J36`)** | `21` | `40` | Input | Optional normally-open E-Stop button (`EXT_ESTOP_IN`), active LOW to GND |
 
 ---
 
