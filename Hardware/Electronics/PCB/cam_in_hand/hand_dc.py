@@ -2,7 +2,10 @@
 Run with Python, NumPy and SciPy. Copper only. Loads are design scenarios.
 """
 
-import numpy as np, sys, json, math
+import numpy as np
+import sys
+import json
+import math
 from scipy.sparse import coo_matrix
 from scipy.sparse.csgraph import connected_components
 from scipy.sparse.linalg import splu
@@ -15,9 +18,9 @@ def solve(data, net, src, loads, pitch):
         "F": 0.0175,
         "In1": 0.159,
         "In2": 0.3042,
-        "In3": 1.2958,
-        "In4": 1.441,
-        "B": 1.5825,
+        "In3": 1.2522,
+        "In4": 1.3974,
+        "B": 1.5389,
     }
     rows = [t for t in data["geom"] if t[1] == net]
     contacts = defaultdict(list)
@@ -38,15 +41,15 @@ def solve(data, net, src, loads, pitch):
             mask[:] = np.array([list(line) for line in data["planes"][layer]]) == "1"
         pads = []
         vias = []
-        for k, n, dr, l, (a, b), (c, d), r, ref in rows:
-            if l not in (layer, "*"):
+        for k, n, dr, side, (a, b), (c, d), r, ref in rows:
+            if side not in (layer, "*"):
                 continue
             pt = grid((a + c) / 2, (b + d) / 2)
             if k == "via":
                 vias.append((pt, dr))
             if k == "pad":
                 pads.append((pt, ref))
-                if l == "*":
+                if side == "*":
                     vias.append((pt, 0.2))
             if plane:
                 mask[pt] = True
