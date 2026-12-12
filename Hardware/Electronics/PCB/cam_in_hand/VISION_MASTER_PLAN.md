@@ -1,5 +1,7 @@
 # Armothy Vision A5 and VIS-B · engineering plan
 
+**Active PCB work** — [Hand and overhead designs](SPLIT_PCB.md) are on engineering hold. Earlier single-wrist plans and results below are historical comparisons.
+
 **Engineering hold.** The routed VIS-B conflicts with the seven-axis controller. Keep it disconnected. See [current implementation and placement limits](VISION_IMPLEMENTATION.md) for the separate single-ToF and carrier schematics. Routed design descriptions below apply only to the comparison boards.
 
 **Goal** — Demonstrate simultaneous global shutter stereo, active IR and thermal sensing on a moving Armothy wrist, with calibrated pose and measurement time at the host. Qualify the exact manufacturing revision against the tests below. [Register](VISION_REMEDIATION_TRACKER.csv) · [Test matrix](VISION_VERIFICATION_MATRIX.csv) · [Release](VISION_RELEASE.md) · [Decisions](VISION_DECISIONS.md)

@@ -1,5 +1,7 @@
 # Armothy Vision · changes under review
 
+**Active PCB work** — [Hand and overhead designs](SPLIT_PCB.md) are on engineering hold. Earlier single-wrist plans and results below are historical comparisons.
+
 **Hold power, installation and manufacture.** The original review describes cb76f38. It cannot qualify these changes. Neither schematic below has a matching PCB. Keep the routed boards for comparisons only.
 
 ## Placement decision · E01, E04–E08, D04, G03
