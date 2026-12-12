@@ -10,7 +10,17 @@ from scipy.sparse.linalg import spsolve
 
 
 def solve(
-    w, g, h, t=35, side=0, step=10, er=4.16, inner=False, other=1078.0, coat=15.24
+    w,
+    g,
+    h,
+    t=35,
+    side=0,
+    step=10,
+    er=4.16,
+    inner=False,
+    other=1078.0,
+    coat=15.24,
+    shielded=False,
 ):
     def axis(keys):
         out = []
@@ -33,16 +43,26 @@ def solve(
             )
         return np.array(out + [keys[-1]])
 
-    x = axis([0, g / 2, g / 2 + w, g / 2 + w + side, 1100, 2200, 7000])
-    y = axis(
-        [-h, 0, t, t + 116.4, t + 816.4, t + 932.8, other + t]
-        if inner
-        else [-h, 0, 30.48, t, t + coat, 3500]
-    )
+    if shielded:
+        # Hypothetical symmetric flex. h is copper edge to each shield.
+        # Boundary at 1.1 mm is far from the local pair relative to the gap.
+        if inner or side or h <= 0 or g <= 0 or g / 2 + w >= 1100:
+            raise ValueError("invalid shielded section")
+        x = axis([0, g / 2, g / 2 + w, 1100])
+        y = axis([-h, 0, t, t + h])
+    else:
+        x = axis([0, g / 2, g / 2 + w, g / 2 + w + side, 1100, 2200, 7000])
+        y = axis(
+            [-h, 0, t, t + 116.4, t + 816.4, t + 932.8, other + t]
+            if inner
+            else [-h, 0, 30.48, t, t + coat, 3500]
+        )
     a, b = np.meshgrid(x, y)
     idx = np.arange(a.size).reshape(a.shape)
     metal = (a >= g / 2) & (a <= g / 2 + w) & (b >= 0) & (b <= t)
     ground = (a == 0) | (b == -h) | (a == 7000) | (b == (other + t if inner else 3500))
+    if shielded:
+        ground |= (a == 1100) | (b == t + h)
     if side:
         ground |= (a >= g / 2 + w + side) & (b >= 0) & (b <= t)
 
@@ -50,7 +70,9 @@ def solve(
         dx, dy = np.diff(x), np.diff(y)
         xc = (x[1:] + x[:-1])[None, :] / 2
         yc = (y[1:] + y[:-1])[:, None] / 2
-        if inner:
+        if shielded:
+            mat = np.full((len(dy), len(dx)), float(e))
+        elif inner:
             # Core, near prepreg, blank core, far prepreg and opposing core.
             pp = ((yc > 0) & (yc < t + 116.4)) | ((yc > t + 816.4) & (yc < t + 932.8))
             mat = np.where(pp, e - 0.44, e) + 0 * xc

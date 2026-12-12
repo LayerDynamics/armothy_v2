@@ -2,6 +2,7 @@
 % Arguments are the hand_extract JSON, patch name without slash and mesh in um.
 args=argv();
 assert(numel(args)==3 || (numel(args)==4 && any(strcmp(args{4},{'filled','no_inner_lands'}))))
+reverse=strcmp(getenv("HAND_PORT"),"2");
 refined=numel(args)==4;
 omit=refined && strcmp(args{4},'no_inner_lands');
 addpath([getenv('HOME') '/opt/openEMS/share/openEMS/matlab'])
@@ -115,11 +116,14 @@ for x=[-half half]
     end
 end
 if ~refined, edge=ceil((half-radius)/h)*h; end
-[CSX,p1]=AddLumpedPort(CSX,10,1,R,[-edge 0 0],[edge 0 0],[1 0 0],true);
-[CSX,p2]=AddLumpedPort(CSX,10,2,R,[-edge 0 z(dest)],[edge 0 z(dest)],[1 0 0],false);
+[CSX,p1]=AddLumpedPort(CSX,10,1,R,[-edge 0 0],[edge 0 0],[1 0 0],~reverse);
+[CSX,p2]=AddLumpedPort(CSX,10,2,R,[-edge 0 z(dest)],[edge 0 z(dest)],[1 0 0],reverse);
 WriteOpenEMS('pair.xml',FDTD,CSX)
-assert(system('openEMS pair.xml --numThreads=2 >solver.log 2>&1')==0)
-freq=[.24 .5 1 2 4]*1e9;
+assert(system('openEMS pair.xml --numThreads=1 >solver.log 2>&1')==0)
+freq=(1:400)*1e7;
+if reverse
+    tmp=p1; p1=p2; p2=tmp;
+end
 p1=calcPort(p1,'.',freq); p2=calcPort(p2,'.',freq);
 s11=p1.uf.ref./p1.uf.inc;
 s21=p2.uf.ref./p1.uf.inc;
@@ -127,7 +131,7 @@ assert(all(isfinite(s11)) && all(isfinite(s21)) && max(abs(s21))>0)
 waves=[freq(:) real(s11(:)) imag(s11(:)) real(s21(:)) imag(s21(:))];
 save('-ascii','waves.txt','waves')
 disp('GHz S11_dB S21_dB sum_power')
-disp([freq(:)/1e9 20*log10(abs(s11(:))) 20*log10(abs(s21(:))) abs(s11(:)).^2+abs(s21(:)).^2])
+disp([freq(:)/1e9 20*log10(abs(s11(:))) 20*log10(abs(s21(:))) abs(s11(:)).^2+abs(s21(:)).^2]([24 50 100 200 400],:))
 % Numerical sanity only. Do not accept divergent runs or infer a channel pass.
 logtext=lower(fileread('solver.log'));
 assert(isempty(strfind(logtext,'warning')) && isempty(strfind(logtext,'error:')))

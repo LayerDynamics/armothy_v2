@@ -82,6 +82,10 @@ The same-mesh improvement at 1 and 4 GHz is 1.55–1.62 dB, larger than the obse
 
 Reproduce in a separate empty external directory per run with `octave-cli -qf "$SRC/hand_fdtd.m" "$OUT/field53.json" "$key" "$mesh" "$mode" >result.log`. Cross keys CSI_CK_1 and CSI_D1_1 with meshes 50, 40 and 32 and modes filled and no_inner_lands. Keep waves.txt for complex port results and solver.log for decay and warnings.
 
+## Clock and D1 channel follow-up
+
+The [end-to-end sensitivity study](HAND_CSI_CHANNEL.md) adds both directions of the processor and camera transitions, ordered PCB sections, a parametric DF30 mating pair and a KLT flex model. Use it for the copper decision. The earlier local S11 comparison alone cannot predict the voltage or sample timing at the ESP receiver. Mated electrical data, installed geometry and live operating measurements remain open.
+
 ## Physical test sequence
 
 1. Record PCB hash, assembly serial, silicon revision, firmware, cable, host, ambient, probe settings and calibration. Confirm rail isolation, polarity and unpowered USB backfeed behavior before applying current-limited power.
