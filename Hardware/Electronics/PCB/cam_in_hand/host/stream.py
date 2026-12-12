@@ -10,7 +10,8 @@ import zlib
 
 HEADER = struct.Struct('<4sBBHIIIIQIIIIII')
 VALID, MIDPOINT, PRECISION = 1, 2, 4
-LEFT, RIGHT, RANGE, THERMAL, CALIBRATION, HEALTH = range(1, 7)
+LEFT, RIGHT, RANGE, THERMAL, CALIBRATION, HEALTH, RANGE_L9 = range(1, 8)
+RANGE_SHAPES = {RANGE: (8,8), RANGE_L9: (42,54)}
 
 
 @dataclass(frozen=True)
@@ -51,8 +52,8 @@ class Decoder:
             magic, ver, kind, flags, *fields = HEADER.unpack_from(self.buf)
             size, crc, reserved, check = fields[-4:]
             image_size = 1280*800 if flags & PRECISION else 640*480
-            sizes = {LEFT: image_size, RIGHT: image_size, RANGE: 384, THERMAL: 769}
-            if (ver != 1 or reserved or kind not in range(1,7) or flags & ~7
+            sizes = {LEFT: image_size, RIGHT: image_size, RANGE: 384, RANGE_L9: 13608, THERMAL: 769}
+            if (ver != 1 or reserved or kind not in range(1,8) or flags & ~7
                 or not 0 < size <= sizes.get(kind,65536)
                 or size != sizes.get(kind,size) or zlib.crc32(self.buf[:52]) != check):
                 self.stats['bad_header'] += 1

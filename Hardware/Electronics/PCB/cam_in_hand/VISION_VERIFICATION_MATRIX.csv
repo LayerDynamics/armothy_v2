@@ -26,20 +26,20 @@ REQ-11,V-C06,Channel test — Check cables and connectors under motion,480 Mb/s 
 REQ-02,V-C07,Channel test — Check PCLK setup and hold,Positive margins and clean raw frames,A5 d5676dea / VIS-B 3ddbbe4f,PENDING,,Pending
 REQ-04,V-C08,Channel test — Exercise flash and PSRAM during capture,No boot or memory errors,A5 d5676dea / VIS-B 3ddbbe4f,PENDING,,Pending
 REQ-11,V-C09,Channel test — Measure all four power combinations,No out-of-rating voltages or reverse feed,A5 d5676dea / VIS-B 3ddbbe4f,PENDING,,Pending
-REQ-09,V-D01,Bench — Split buses or bound outputs,Under 80 percent measured and no missed deadlines,A5 d5676dea / VIS-B 3ddbbe4f,PENDING,,VISION_DECISIONS.md · estimate
+REQ-09,V-D01,Bench — Split buses or bound outputs,Under 80 percent measured and no missed deadlines,A5_L9 schematic and AVIS v1 replay,PENDING,,VISION_IMPLEMENTATION.md · partial
 REQ-10,V-D02,Bench — Timestamp and interpolate poses,Reject stale data at both profiles,A5 d5676dea / VIS-B 3ddbbe4f,PENDING,,Pending
 REQ-09,V-D03,Bench — Perform T01–T08,Drift at most 1 C and error at most 2 C,A5 d5676dea / VIS-B 3ddbbe4f,PENDING,,Pending
 REQ-08,V-D04,Bench — Inspect installed exclusion cones,No obstruction at tolerance limits,A5 d5676dea / VIS-B 3ddbbe4f,PENDING,,mechanical/ · study
 REQ-10,V-D05,Bench — Fit extrinsics at multiple depths,Held-out registration residuals within measured cell footprint,A5 d5676dea / VIS-B 3ddbbe4f,PENDING,,Pending
-REQ-08,V-D06,Bench — Preserve count sigma and status,Invalid and mixed targets withheld,A5 d5676dea / VIS-B 3ddbbe4f,PENDING,,Pending
-REQ-09,V-D07,Bench — Timestamp each half,Reject stale or mismatched halves,A5 d5676dea / VIS-B 3ddbbe4f,PENDING,,Pending
+REQ-08,V-D06,Bench — Preserve count sigma and status,Invalid and mixed targets withheld,A5_L9 schematic and AVIS v1 replay,PENDING,,VISION_IMPLEMENTATION.md · partial
+REQ-09,V-D07,Bench — Timestamp each half,Reject stale or mismatched halves,A5_L9 schematic and AVIS v1 replay,PENDING,,VISION_IMPLEMENTATION.md · partial
 REQ-08,V-D08,Bench — Compare emitter on and off,No unflagged error beyond profile limits,A5 d5676dea / VIS-B 3ddbbe4f,PENDING,,Pending
-REQ-08,V-D09,Bench — Check B4 and both ground vias,Spreader contacts full pad and two vias,A5 d5676dea / VIS-B 3ddbbe4f,PENDING,,Pending
+REQ-08,V-D09,Inspect L9 copper and measure thermal performance under load,L9 B4–9 and D4–9 grounded with qualified return and thermal path,A5_L9 schematic and AVIS v1 replay,PENDING,,VISION_IMPLEMENTATION.md · partial
 REQ-05,V-E01,CAD and metrology — Fit rigid seat,Registered optics stay calibrated through motion,A5 d5676dea / VIS-B 3ddbbe4f,PENDING,,mechanical/ · study
 REQ-06,V-E02,CAD and metrology — Chart test matched eyes,200 mm accuracy and full range verified,A5 d5676dea / VIS-B 3ddbbe4f,PENDING,,Pending
 REQ-12,V-E03,CAD and metrology — Model 6.5 mm neck,Supplier dimensions agree with installed sample,A5 d5676dea / VIS-B 3ddbbe4f,PENDING,,mechanical/ · study
 REQ-12,V-E04,CAD and metrology — Check bend and mating stack,Compliant bend and connector seating,A5 d5676dea / VIS-B 3ddbbe4f,PENDING,,Pending
-REQ-07,V-E05,CAD and metrology — Sweep 0–40 mm jaws,Clear or explicitly masked in all sensors,A5 d5676dea / VIS-B 3ddbbe4f,PENDING,,Pending
+REQ-07,V-E05,CAD and metrology — Sweep 0–40 mm jaws,Clear or explicitly masked in all sensors,STEP and MJCF fusion_v34,PENDING,45 deg at 200 mm open jaws gives 112/121 STEP and 0/121 MJCF shared points,VISION_IMPLEMENTATION.md · partial
 REQ-05,V-E06,CAD and metrology — Repeat after endurance,Depth remains in range after 10000 cycles,A5 d5676dea / VIS-B 3ddbbe4f,PENDING,,Pending
 REQ-16,V-E07,CAD and metrology — Measure mass CG and force,Within wrist ratings over travel,A5 d5676dea / VIS-B 3ddbbe4f,PENDING,,Pending
 REQ-05,V-E08,CAD and metrology — Check STEP and board datums,42 mm eyes at Y12.3 and centerline X36,A5 d5676dea / VIS-B 3ddbbe4f,CAD ONLY,Nominal 42 mm spacing preserved,mechanical/build_seat.py
@@ -56,8 +56,8 @@ REQ-12,V-F09,Inspection — Reconcile schematic PCB BOM STEP,All fitted and mati
 REQ-04,V-G01,Robot test — Build isolated ESP application,Raw paired capture and transport demonstrated,A5 d5676dea / VIS-B 3ddbbe4f,PARTIAL,P4 diagnostic builds only,a5-fw/worker-result.md
 REQ-10,V-G02,Robot test — Receive rectify and reconstruct,Measured coverage and error meet both profiles,A5 d5676dea / VIS-B 3ddbbe4f,PARTIAL,Synthetic stereo replay at 200 mm in both profiles,host/test_fusion.py
 REQ-06,V-G03,Robot test — Calibrate wrist to camera,Known robot targets within profile limits,A5 d5676dea / VIS-B 3ddbbe4f,PENDING,,host/ and firmware/ · partial
-REQ-07,V-G04,Robot test — Interpolate synchronized poses,All moving distance tests pass,A5 d5676dea / VIS-B 3ddbbe4f,PENDING,,host/ and firmware/ · partial
+REQ-07,V-G04,Robot test — Interpolate synchronized poses,All moving distance tests pass,A5_L9 schematic and AVIS v1 replay,PENDING,,VISION_IMPLEMENTATION.md · partial
 REQ-10,V-G05,Robot test — Inject failures and reconnect,No cross-epoch fusion,A5 d5676dea / VIS-B 3ddbbe4f,PENDING,,host/ and firmware/ · partial
-REQ-16,V-G06,Robot test — Isolate processes and repeat control checks,Watchdog and gravity invariants preserved,A5 d5676dea / VIS-B 3ddbbe4f,PENDING,,host/ and firmware/ · partial
+REQ-16,V-G06,Robot test — Isolate processes and repeat control checks,Watchdog and gravity invariants preserved,VIS-B seven_axis schematic,PENDING,,VISION_IMPLEMENTATION.md · partial
 REQ-16,V-G07,Robot test — Run full qualification,8 hours and 10000 cycles pass,A5 d5676dea / VIS-B 3ddbbe4f,PENDING,,host/ and firmware/ · partial
 REQ-10,V-G08,Robot test — Expose timing skew loss and health,Injected faults visible to operator,A5 d5676dea / VIS-B 3ddbbe4f,PENDING,,host/ and firmware/ · partial

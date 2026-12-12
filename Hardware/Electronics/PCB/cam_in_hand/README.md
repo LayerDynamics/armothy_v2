@@ -1,5 +1,7 @@
 # Armothy wrist vision · engineering hold
 
+**Engineering hold.** The routed VIS-B conflicts with the seven-axis controller. Keep it disconnected. See [current implementation and placement limits](VISION_IMPLEMENTATION.md) for the separate single-ToF and carrier schematics. Routed design descriptions below apply only to the comparison boards.
+
 Use **A5 + VIS-B** for development. Both boards inherit the experimental A4 acquisition topology. No production release exists. No orders or fabrication submissions.
 
 1. Open the [A5 wrist](A5/Armothy_A5.kicad_pro) and [VIS-B carrier](../armothy_carrier_vis_b/armothy_carrier_vis_b.kicad_pro) in KiCad. Use only [A5 placements](A5/BOM.csv) and the [separated procurement schedule](A5/PURCHASING.csv).

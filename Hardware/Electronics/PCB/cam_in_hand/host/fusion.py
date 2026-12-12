@@ -1,7 +1,7 @@
 """Calibrated reconstruction in mm. Poses map child coordinates into parent."""
 import cv2
 import numpy as np
-from stream import PRECISION, RANGE, THERMAL, VALID
+from stream import PRECISION, RANGE_SHAPES, THERMAL, VALID
 
 
 def rigid(t):
@@ -97,9 +97,9 @@ class Stereo:
 def auxiliary(record):
     if not record.flags & VALID:
         raise ValueError('invalid acquisition')
-    if record.kind == RANGE:
+    if record.kind in RANGE_SHAPES:
         data = np.frombuffer(record.payload,dtype=[('mm','<u2'),('sigma','<u2'),
-                            ('count','u1'),('status','u1')]).reshape(8,8)
+                            ('count','u1'),('status','u1')]).reshape(RANGE_SHAPES[record.kind])
         valid = (data['count']==1)&(data['status']==5)&(data['mm']>0)&(data['sigma']<65535)
         return data,valid
     if record.kind == THERMAL and record.payload[0] in (0,1):
@@ -127,13 +127,24 @@ def associate(base_xyz,record,eye,poses,cal):
     visible &= (x>=0)&(y>=0)&(x<valid.shape[1])&(y<valid.shape[0])
     result = np.full(valid.shape,np.nan)
     # No nearest-neighbor filling across surfaces. Report one residual per zone.
-    for j,i in zip(*np.where(valid)):
-        chosen = visible & (x==i)&(y==j)
-        distances = np.linalg.norm(p[chosen],axis=1)
-        if len(distances)<cal['min_support'] or np.ptp(distances)>cal['max_spread_mm']:
-            continue
-        result[j,i] = (float(grid['mm'][j,i])-np.median(distances)
-                       if record.kind==RANGE else grid[j,i])
+    if record.kind in RANGE_SHAPES and tuple(cal.get('grid',[8,8])) != valid.shape[::-1]:
+        raise ValueError('range grid does not match calibration')
+    # Group once by zone. Sort radii within each zone for exact medians.
+    ids = y[visible]*valid.shape[1]+x[visible]
+    if not ids.size:
+        return result
+    radii = np.linalg.norm(p[visible],axis=1)
+    order = np.lexsort((radii,ids))
+    d = radii[order]
+    zones,starts,n = np.unique(ids[order],return_index=True,return_counts=True)
+    keep = (valid.flat[zones] & (n>=cal['min_support'])
+            & (d[starts+n-1]-d[starts]<=cal['max_spread_mm']))
+    if record.kind in RANGE_SHAPES:
+        median = (d[starts+n//2]+d[starts+(n-1)//2])/2
+        values = grid['mm'].flat[zones]-median
+    else:
+        values = grid.flat[zones]
+    result.flat[zones[keep]] = values[keep]
     return result
 
 

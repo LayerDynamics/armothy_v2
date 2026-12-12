@@ -41,6 +41,13 @@ class Reconstruction(unittest.TestCase):
         pts = np.array([[[0.,0,200],[0,0,201]]])
         result = associate(pts,r,t,[(100,np.eye(4))],c)
         self.assertEqual(result[0,0],-.5)
+        l9 = replace(r,kind=7,payload=bytes([200,0,1,0,1,5])*2268)
+        with self.assertRaises(ValueError):
+            associate(pts,l9,t,[(100,np.eye(4))],c)
+        full = associate(pts,l9,t,[(100,np.eye(4))],dict(c,grid=[54,42]))
+        self.assertEqual(full.shape,(42,54))
+        self.assertEqual(full[0,0],-.5)
+        self.assertEqual(np.isfinite(full).sum(),1)
         pts[0,1,2]=300
         self.assertTrue(np.isnan(associate(pts,r,t,[(100,np.eye(4))],c)).all())
         with self.assertRaises(ValueError):associate(pts,replace(r,us=1000),t,[],c)
@@ -83,9 +90,43 @@ class Reconstruction(unittest.TestCase):
                 for key,focal,x,y in [('range',4,4,4),('thermal',15,16,12)]:
                     cal[key]=dict(max_age_us=500,max_gap_us=1000,wrist_from_sensor=np.eye(4),
                             K=[[focal,0,x],[0,focal,y],[0,0,1]],max_spread_mm=50,min_support=2)
-                records=[replace(t,payload=bytes([i])+np.full(384,2560,'<i2').tobytes()) for i in (0,1)]
+                records=[replace(t,us=1000+i*10,payload=bytes([i])+np.full(384,2560,'<i2').tobytes()) for i in (0,1)]
                 records.extend([replace(t,kind=3,payload=bytes([200,0,1,0,1,5])*64),l,r])
                 wire=b''.join(encode(replace(a,seq=n)) for n,a in enumerate(records))
                 out.clear()
                 reconstruct([wire],*args[1:])
-                self.assertTrue(out['42-1-1']['snapshot_complete'])
+                self.assertFalse(out['42-1-1']['snapshot_complete'])  # no policy
+                # Synthetic plane radial distance at each zone center.
+                import json
+                y,x=np.indices((8,8))
+                radial=np.rint(200*np.sqrt(1+((x-4)/4)**2+((y-4)/4)**2))
+                raw=np.zeros((8,8),dtype=[('mm','<u2'),('sigma','<u2'),('count','u1'),('status','u1')])
+                raw['mm'],raw['sigma'],raw['count'],raw['status']=radial,1,1,5
+                records[2]=replace(records[2],payload=raw.tobytes())
+                cal['snapshot']=dict(max_sigma_mm=2,max_residual_mm=35,min_range_zones=4,
+                                     min_thermal_cells_per_half=4,max_subpage_gap_us=100)
+                records[-1]=replace(r,us=1020)
+                records.extend([replace(l,pair=2,us=1040),replace(r,pair=2,us=1060)])
+                end=np.eye(4)
+                end[0,3]=1
+                def run():
+                    out.clear()
+                    wire=b''.join(encode(replace(a,seq=n)) for n,a in enumerate(records))
+                    return reconstruct([wire],cal,{'1':[(1000,np.eye(4)),(1100,end)]},
+                                       {'42-1-1':mask,'42-1-2':mask},out.__setitem__)
+                stats=run()
+                first=out['42-1-1']
+                self.assertTrue(first['snapshot_complete'], first['snapshot_json'])
+                self.assertEqual(stats['complete_snapshots'],1)
+                self.assertFalse(out['42-1-2']['snapshot_complete'])
+                self.assertIn('reused_range',json.loads(out['42-1-2']['snapshot_json'])['reasons'])
+                self.assertEqual(first['reference_us'],1010)
+                self.assertAlmostEqual(np.nanmedian(first['base_mm'][:,:,0]-first['left_mm'][:,:,0]),0.1)
+                raw['mm'][4,4]=900
+                raw['sigma'][4,4]=65534
+                records[2]=replace(records[2],payload=raw.tobytes())
+                stats=run()
+                self.assertEqual(stats['snapshot_range_disagreement'],2)
+                self.assertEqual(stats['snapshot_uncertain_range'],2)
+                self.assertFalse(out['42-1-1']['snapshot_complete'])
+                self.assertFalse(out['42-1-1']['range_usable'][4,4])

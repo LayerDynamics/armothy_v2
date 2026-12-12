@@ -1,5 +1,7 @@
 # Engineering hold · A5 + VIS-B · 2026-12-12
 
+**Engineering hold.** The routed VIS-B conflicts with the seven-axis controller. Keep it disconnected. See [current implementation and placement limits](VISION_IMPLEMENTATION.md) for the separate single-ToF and carrier schematics. Routed design descriptions below apply only to the comparison boards.
+
 **No approved manufacturing or assembly revision.** M1 simultaneous acquisition has not been demonstrated. Do not submit the development revisions for production. The original carrier package remains specific to the original carrier.
 
 | Component | PCB SHA-256 |

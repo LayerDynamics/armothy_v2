@@ -5,8 +5,9 @@ import json
 from pathlib import Path
 import numpy as np
 from fusion import Stereo, pose, transform, associate, qualification
-from snapshot import timing
-from stream import Decoder, Pairs, RANGE, THERMAL, VALID, MIDPOINT, PRECISION
+from snapshot import timing, evaluate
+from dataclasses import replace
+from stream import Decoder, Pairs, RANGE_SHAPES, RANGE, THERMAL, VALID, MIDPOINT, PRECISION
 
 LIMITS = {100:2,150:2,200:2,300:4,500:10,750:25,1000:45}
 
@@ -14,15 +15,19 @@ LIMITS = {100:2,150:2,200:2,300:4,500:10,750:25,1000:45}
 def reconstruct(chunks, cal, poses, masks, output, truth=None, roi=None):
     decoder, pairs, stereo = Decoder(),Pairs(),Stereo(cal)
     aux, metrics = {},Counter()
+    consumed, latest = {}, {}
     for data in chunks:
         for r in decoder.feed(data):
             previous = pairs.session
             previous_seq = pairs.last if previous == (r.device,r.epoch) else None
             lost = pairs.stats['lost_records']
             pair = pairs.accept(r)
+            if previous != pairs.session:
+                consumed.clear()
+                latest.clear()
             if previous != pairs.session or lost != pairs.stats['lost_records']:
                 aux.clear()
-            if r.kind in (RANGE,THERMAL):
+            if r.kind in RANGE_SHAPES or r.kind==THERMAL:
                 if (r.device,r.epoch) != pairs.session or r.seq != pairs.last or r.seq == previous_seq:
                     continue
                 if r.kind==THERMAL and r.payload[0] not in (0,1):
@@ -30,7 +35,16 @@ def reconstruct(chunks, cal, poses, masks, output, truth=None, roi=None):
                     aux.pop((THERMAL,1),None)
                     metrics['malformed_thermal']+=1
                     continue
-                key = (r.kind,r.payload[0] if r.kind==THERMAL else 0)
+                key = (THERMAL,r.payload[0]) if r.kind==THERMAL else (RANGE,0)
+                if r.kind == THERMAL:
+                    other = (THERMAL,1-r.payload[0])
+                    if latest.get(key,-1) >= latest.get(other,-1) or r.us <= latest.get(other,-1):
+                        aux.pop(other,None)
+                if r.us <= latest.get(key, -1):
+                    aux.pop(key, None)
+                    metrics['aux_clock_faults'] += 1
+                    continue
+                latest[key] = r.us
                 if (r.flags & 3)==(VALID|MIDPOINT) and r.calibration==cal['revision']:
                     aux[key] = r
                 else:
@@ -45,14 +59,15 @@ def reconstruct(chunks, cal, poses, masks, output, truth=None, roi=None):
                 mask=masks[name]
                 if mask.dtype!=bool or mask.shape!=stereo.size[::-1]:
                     raise ValueError('jaw mask must match rectified profile')
-                wrist = pose(samples,left.us,cal['max_gap_us'])
+                reference = replace(left, us=(left.us+right.us)/2)
+                wrist = pose(samples,reference.us,cal['max_gap_us'])
                 xyz,confidence=stereo.reconstruct(pair,mask)
             except (KeyError,ValueError) as exc:
                 metrics['withheld']+=1
                 print(json.dumps(dict(pair=name,reason=str(exc))))
                 continue
             base=transform(xyz,wrist @ stereo.wrist)
-            result=dict(left_mm=xyz,base_mm=base,confidence=confidence,
+            result=dict(left_mm=xyz,base_mm=base,confidence=confidence,reference_us=reference.us,
                         timestamps_us=[left.us,right.us],calibration=left.calibration)
             timing_report = None
             if 'timing' in cal:
@@ -73,15 +88,16 @@ def reconstruct(chunks, cal, poses, masks, output, truth=None, roi=None):
                 sensor='range' if kind==RANGE else 'thermal'
                 key='range_residual_mm' if kind==RANGE else f'thermal_{half}_C'
                 try:
-                    result[key]=associate(base,a,left,samples,cal[sensor])
+                    result[key]=associate(base,a,reference,samples,cal[sensor])
                     result[key+'_us']=a.us
                 except (ValueError,KeyError):
                     metrics['withheld_aux']+=1
-            needed=['range_residual_mm','thermal_0_C','thermal_1_C']
-            if not all(k in result and np.isfinite(result[k]).any() for k in needed):
-                metrics['incomplete_aux']+=1
-            result['snapshot_complete']=bool(timing_report and timing_report['timing_complete']
-                                            and all(k in result and np.isfinite(result[k]).any() for k in needed))
+            decision = evaluate(result, aux, timing_report, cal.get('snapshot'), consumed)
+            result['snapshot_complete'] = decision['complete']
+            result['snapshot_json'] = json.dumps(decision)
+            metrics['complete_snapshots' if decision['complete'] else 'incomplete_aux'] += 1
+            for reason in decision['reasons']:
+                metrics['snapshot_' + reason] += 1
             output(name,result)
             metrics['products']+=1
             if truth is not None:
@@ -117,7 +133,7 @@ def main():
         print(json.dumps(stats))
         if not stats.get('products') or (a.require_aux and stats.get('incomplete_aux')) or any(stats.get(k) for k in
             ('missing_pairs','clock_faults','bad_header','bad_payload','lost_records','withheld','outside_limit','trailing',
-             'unpaired','rejected','orphan','late','retired','replayed','discarded_bytes','malformed_thermal','withheld_aux')):
+             'unpaired','rejected','orphan','late','retired','replayed','discarded_bytes','malformed_thermal','aux_clock_faults','withheld_aux')):
             raise SystemExit(1)
 
 

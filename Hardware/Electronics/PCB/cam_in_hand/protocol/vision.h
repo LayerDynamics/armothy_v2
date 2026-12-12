@@ -1,6 +1,8 @@
 #ifndef ARMOTHY_VISION_H
 #define ARMOTHY_VISION_H
 #include <stdint.h>
+/* Normalized single-view range, 54 columns by 42 rows, six bytes per cell. */
+enum { VISION_RANGE_L9 = 7, VISION_L9_BYTES = 54*42*6 };
 #include <string.h>
 #ifdef ESP_PLATFORM
 #include "esp_rom_crc.h"

@@ -1,5 +1,7 @@
 # Vision design decisions · 2026-12-12
 
+**Engineering hold.** The routed VIS-B conflicts with the seven-axis controller. Keep it disconnected. See [current implementation and placement limits](VISION_IMPLEMENTATION.md) for the separate single-ToF and carrier schematics. Routed design descriptions below apply only to the comparison boards.
+
 - Preserve A4 and VIS-A as baselines. A5 and VIS-B are development revisions. Archive A3 because its interfaces cannot mate with the embedded design.
 - Keep two KLT-E4MPF-OV9281 V8.0 assemblies. Pin 1 supports FSIN/VSYNC. Pin 18 straps differ. Confirm actual seven-bit addresses on the bus. Require the supplier's exact DVP, CSI and synchronization register tables, 24 MHz input support, bit ordering, reset and rail timing before enabling capture. The [drawing](https://kailaptech.net/KLT/EN/PDF/KLT-E4MPF-OV9281%20V8.0%201MP%20OmniVision%20OV9281%20Global%20Shutter%20MIPI%20and%20DVP%20Interface%20Fixed%20Focus%20Camera%20Module.pdf) alone cannot establish focus.
 - Investigate [concurrent capture](https://github.com/espressif/esp-idf/issues/18937) by comparing each raw stream alone and together before compression, USB and auxiliary sensors. Vary DMA and memory placement one at a time. If direct capture is intrinsically unsuitable, evaluate synchronized aggregation into a supported ESP input with matched modes, measured throughput, price, power and fit. No alternating eyes.
