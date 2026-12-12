@@ -46,10 +46,26 @@ def transient(R, share, scale, edge, delay, ramp, rise=True):
     return observed
 
 
+def check_c20(data):
+    """Differential resistance between C20 and U1, including exposed pad."""
+    for pitch in (0.04, 0.03, 0.02):
+        supply = solve(data, "/HP_CORE", "L1-2", {"U1-26": 0, "C20-1": 0}, pitch)
+        ground = solve(data, "/GND", "U2-2", {"U1-105": 0, "C20-2": 0}, pitch)
+        delta = np.array([1.0, -1.0])
+        values = [delta @ r @ delta for r in (supply, ground)]
+        print(
+            "C20 pitch",
+            pitch,
+            "supply return loop mOhm",
+            np.round([*values, sum(values)], 4),
+        )
+
+
 def main(data):
     pins = ["U1-26", "U1-54", "U1-76", "U1-91"]
     caps = ["C4", "C45", "C20", "C21", "C22", "C23"]
     print(data["sha"])
+    check_c20(data)
     rp = solve(
         data,
         "/HP_CORE",

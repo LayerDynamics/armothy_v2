@@ -42,7 +42,7 @@ Each USB conductor measures 11.3238 mm with one via. Each CSI conductor has two 
 
 ## H2.2 power and high-speed routing
 
-Board SHA-256 `107bb0b0aa81abb77218be24f379e2677237de827ca9631e70500a7bb6bd1c93`. The schematic, schedule, sensor locations and six capacitor measurements above carry through. The PCB remains on engineering hold.
+Board SHA-256 `ea0c2428961fee3b453c2c662c5377fc622b0cfbd4aec956b78015bb86029ea5`. The schematic, schedule, sensor locations and six capacitor measurements above carry through. The PCB remains on engineering hold.
 
 | Check | H2 | H2.2 |
 |---|---:|---:|
@@ -66,22 +66,24 @@ Use the hash above for this revision. The earlier H2.2 at commit a69bd8b began w
 
 The 3.3 V network includes a 1.35 mm rear trunk and additional vias at the regulator output. Reworked the U1.51 exit, U1.77 bend, U1.96 branch and U6/U7 supply approaches. Compared with 5f6dc12 this removes 6.748 mm of sub-0.254 mm routing. The revised stack model gives 43.83 mV at U7. The [Espressif layout guidance](https://docs.espressif.com/projects/esp-hardware-design-guidelines/en/latest/esp32p4/pcb-layout-design-esp32p4.html) calls for 20 mil on VDD_LDO and VDD_DCDCC. The local exits still need review. Do not infer current capacity from total copper length.
 
+The pin 26 revision widens portions of In2 from 0.508 mm to 0.95 and 1.31 mm. C20 now has a 0.60 mm supply branch and a 0.48 mm return to the ground via at (113.65, 117.70) mm. The exposed pad link is 0.48 mm. The rear feed from C23 toward pin 91 is 0.90 mm. This preserves the local QFN exits. The comparison below uses the earlier a69bd8b baseline. For the immediate before/after comparison see [pin 26 verification](HAND_QUALIFICATION.md).
+
 ### Copper drop calculation
 
 The table gives modeled forward voltage loss at 20 °C in millivolts. Both boards use identical illustrative pin currents. These are stress scenarios, with no claim that measured peak loads match them.
 
 | Load | Earlier | Current |
 |---|---:|---:|
-| Core pin 26 | 66.95 | 23.72 |
+| Core pin 26 | 66.95 | 19.37 |
 | Core pin 54 | 26.18 | 4.52 |
-| Core pin 76 | 49.52 | 20.48 |
-| Core pin 91 | 59.83 | 16.89 |
+| Core pin 76 | 49.52 | 19.17 |
+| Core pin 91 | 59.83 | 15.58 |
 | 1.8 V worst modeled load | 17.13 | 7.12 |
 | 3.3 V worst modeled load | 202.87 | 43.83 |
 | 3.3 V pin 75 | 120.89 | 26.07 |
 | 3.3 V pin 77 | 120.84 | 25.99 |
 
-The finite difference model uses 30 µm cells for the positive conductors. The return model uses 40 µm traces and 200 µm plane cells. It includes both saved ground pours. U1 exposed pad potential relative to U3 ground is 3.40 mV before and 3.41 mV after. With U2 ground at 0.612 mV, the current worst core loop estimate is 26.51 mV. This precision is for reproducibility only.
+The finite difference model uses 30 µm cells for the positive conductors. The return model uses 40 µm traces and 200 µm plane cells. It includes both saved ground pours. U1 exposed pad potential relative to U3 ground is 3.40 mV before and 3.40 mV after. With U2 ground at 0.612 mV, the current worst core loop estimate is 22.16 mV. This precision is for reproducibility only.
 
 Assumptions include 1 A divided evenly among core pins, 250 mA on 1.8 V and 1.675 A on 3.3 V. See hand_dc.py for individual currents and return assignments. Model limitations include rectangular pad envelopes, discrete contact points, solid via lands, 20 µm assumed barrel plating, a 0.20 mm through-hole proxy, fixed copper temperature and ideal converter output contacts. The calculation omits harness, switching transients, package impedance, capacitor bias and regulator dynamics. Measure actual loads, feedback point error, hot rail drop and transient response before release.
 
