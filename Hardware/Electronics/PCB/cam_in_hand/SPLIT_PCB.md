@@ -4,8 +4,10 @@
 
 | View | Board | Schematic | Candidate parts | CAD state |
 |---|---|---|---|---|
-| Hand | [Armothy_Hand](hand/Armothy_Hand.kicad_pcb) | [Circuit](hand/Armothy_Hand.kicad_sch) | [Schedule](hand/COMPONENTS.csv) | 56 × 52 mm, 119 footprints, 312 open connections |
+| Hand | [Armothy_Hand](hand_H1/Armothy_Hand.kicad_pcb) | [Circuit](hand_H1/Armothy_Hand.kicad_sch) | [Schedule](hand_H1/COMPONENTS.csv) | 56 × 52 mm, 119 footprints, H1 routed, zero open connections |
 | Overhead | [Armothy_Overhead](overhead/Armothy_Overhead.kicad_pcb) | [Circuit](overhead/Armothy_Overhead.kicad_sch) | [Schedule](overhead/COMPONENTS.csv) | 72 × 36 mm, 103 footprints, routed, zero open connections |
+
+The original hand/ project preserves the unrouted placement. Select hand_H1/Armothy_Hand.kicad_pcb and look for ARMOTHY H1 on the front silk. The two KiCad windows can share a title.
 
 ## Hand placement
 
@@ -15,7 +17,7 @@ The U40 STEP envelope uses a 12.83 × 6.10 × 4.64 mm body with illustrative opt
 
 ## Electrical gates
 
-1. Complete hand routing with continuous reference planes, constrained CSI and USB pairs, local rail returns and crystal clearance. The first automatic trial failed clearance, track width and connectivity checks and was rejected.
+1. Verify the fabrication stack and impedances, ground reference continuity, rail capacity and local decoupling. H1 closes all nets with In1 and In4 ground pours, matched camera and USB conductors and no crystal vias. Core copper still narrows to 0.20 mm and the 1.8 V network to 0.1998 mm. C38 and C40 exceed the 2 mm first-pass target. U1 pins 75 and 77 lack dedicated nearby bulk storage.
 2. Confirm U40 I3C support and bandwidth at the ESP pins. Interrupt is exposed at TP8. Prove trigger timing, range validity, thermal timing and power sequencing.
 3. Overhead retains two OV9281 candidates at 42 mm nominal baseline with a separate ESP32-P4. Verify simultaneous DVP and CSI capture and measure exposure alignment. Requalify accuracy at actual overhead working distances.
 4. Provide independent high-speed USB paths and regulated power. Three uncompressed 640 × 480 monochrome streams at 60 fps require 442.368 Mbit/s before overhead. Do not branch the carrier USB pair. Cross-board clock alignment and a compatible carrier remain open.

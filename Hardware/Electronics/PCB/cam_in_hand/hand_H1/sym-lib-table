@@ -1,0 +1,4 @@
+(sym_lib_table
+  (version 7)
+
+  (lib (name "ArmothyVision") (type "KiCad") (uri "${KIPRJMOD}/ArmothyVision.kicad_sym") (options "") (descr "")))
