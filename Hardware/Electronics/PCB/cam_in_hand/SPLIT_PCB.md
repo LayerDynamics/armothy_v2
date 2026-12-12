@@ -42,14 +42,14 @@ Each USB conductor measures 11.3238 mm with one via. Each CSI conductor has two 
 
 ## H2.2 power and high-speed routing
 
-Board SHA-256 `4f103cfeb32be0b84dd902d0ab53a44eb9f6628cca10e4d02d42438d4a2a8f3e`. The schematic, schedule, sensor locations and six capacitor measurements above carry through. The PCB remains on engineering hold.
+Board SHA-256 `107bb0b0aa81abb77218be24f379e2677237de827ca9631e70500a7bb6bd1c93`. The schematic, schedule, sensor locations and six capacitor measurements above carry through. The PCB remains on engineering hold.
 
 | Check | H2 | H2.2 |
 |---|---:|---:|
 | U1 pin 26 narrowest copper | 0.127 mm | 0.200 mm |
 | Main switch planar length | 6.4915 mm, two vias | 2.6259 mm, rear only |
 | Core switch planar length | 2.6759 mm | 2.6759 mm, front only |
-| Maximum CSI signal via to nearest ground via | 3.097 mm | 2.172 mm |
+| Maximum CSI signal via to nearest ground via | 3.097 mm | 1.600 mm |
 | Maximum spread across six CSI tracks | 0.03621 mm | 0.03621 mm |
 
 U3 and L2 are rotated. C1 connects directly to [TLV62569 DBV](https://www.ti.com/lit/ds/symlink/tlv62569.pdf) VIN pin 4 over 1.8125 mm of 0.55 mm copper. The narrow 0.22 mm branch feeds enable pin 1. The return uses a direct rear connection and local stitching. Nearest ground via distances are 0.9175 mm at U3 pin 2 and 0.700 mm at C1 pin 2. Verify ripple and step load response at the pins. The switch trace length alone does not establish the input loop inductance.
@@ -62,9 +62,9 @@ Use the hash above for this revision. The earlier H2.2 at commit a69bd8b began w
 |---|---:|---:|
 | Core length below 0.508 mm | 26.669 mm | 3.282 mm, confined to the four U1 exits |
 | 1.8 V length below 0.254 mm | 0.941 mm | 0 mm |
-| 3.3 V length below 0.254 mm | 17.718 mm | 6.748 mm, minimum 0.150 mm at U1.51 |
+| 3.3 V length below 0.254 mm | 17.718 mm | 0 mm, minimum 0.254 mm |
 
-The 3.3 V network includes a 1.35 mm rear trunk and additional vias at the regulator output. Check narrow local segments, especially the U1.51 USB supply and U1.75/77 branches. The [Espressif layout guidance](https://docs.espressif.com/projects/esp-hardware-design-guidelines/en/latest/esp32p4/pcb-layout-design-esp32p4.html) calls for 20 mil on VDD_LDO and VDD_DCDCC. The local exits still need review. Do not infer current capacity from total copper length.
+The 3.3 V network includes a 1.35 mm rear trunk and additional vias at the regulator output. Reworked the U1.51 exit, U1.77 bend, U1.96 branch and U6/U7 supply approaches. Compared with 5f6dc12 this removes 6.748 mm of sub-0.254 mm routing. The modeled maximum stays at 43.91 mV. The [Espressif layout guidance](https://docs.espressif.com/projects/esp-hardware-design-guidelines/en/latest/esp32p4/pcb-layout-design-esp32p4.html) calls for 20 mil on VDD_LDO and VDD_DCDCC. The local exits still need review. Do not infer current capacity from total copper length.
 
 ### Copper drop calculation
 
@@ -81,7 +81,7 @@ The table gives modeled forward voltage loss at 20 °C in millivolts. Both board
 | 3.3 V pin 75 | 121.09 | 26.11 |
 | 3.3 V pin 77 | 121.04 | 26.04 |
 
-The finite difference model uses 30 µm cells for the positive conductors. The return model uses 40 µm traces and 200 µm plane cells. It includes both saved ground pours. U1 exposed pad potential relative to U3 ground is 3.41 mV before and 3.42 mV after. With U2 ground at 0.62 mV, the current worst core loop estimate is 26.57 mV. This precision is for reproducibility only.
+The finite difference model uses 30 µm cells for the positive conductors. The return model uses 40 µm traces and 200 µm plane cells. It includes both saved ground pours. U1 exposed pad potential relative to U3 ground is 3.41 mV before and 3.41 mV after. With U2 ground at 0.615 mV, the current worst core loop estimate is 26.57 mV. This precision is for reproducibility only.
 
 Assumptions include 1 A divided evenly among core pins, 250 mA on 1.8 V and 1.675 A on 3.3 V. See hand_dc.py for individual currents and return assignments. Model limitations include rectangular pad envelopes, discrete contact points, solid via lands, 20 µm assumed barrel plating, a 0.20 mm through-hole proxy, fixed copper temperature and ideal converter output contacts. The calculation omits harness, switching transients, package impedance, capacitor bias and regulator dynamics. Measure actual loads, feedback point error, hot rail drop and transient response before release.
 
@@ -102,7 +102,7 @@ Use the [JLC06161H-2116A published stack](https://jlcpcb.com/impedance) for anal
 
 hand_sections.py applies width ±5 µm at fixed pitch, adjacent dielectric thickness ∓5% and dielectric constant ±0.2. These assumed corners are not supplier tolerances. The odd-mode cross sections exclude neighboring conductors, bends, via fields and connectors. The most widely separated portions and asymmetric breakouts need full channel extraction.
 
-Saved-fill sampling covers centers and both edges at ≤10 µm increments. It reports voids within 0.45 mm of each conductor's own via separately. No other void samples were found. USB changes reference planes with 0.70 mm nearest ground spacing. CSI CK and D1 use In2 with In1 reference on both sides of the transition. D0 changes reference from In1 to In4 and has a maximum nearest ground distance of 1.575 mm. The largest CSI distance is 2.172 mm on CK_N. The nominal unused through-via lengths from the inner signal layers to the rear copper center are approximately 1.28 mm on CK/D1 and 0.29 mm on D0. Check these stubs and return inductance with a three-dimensional model or measured channel. Verify the 0.10 mm minimum nominal annular ring with the manufacturer.
+Saved-fill sampling covers centers and both edges at ≤10 µm increments. It reports voids within 0.45 mm of each conductor's own via separately. No other void samples were found. USB changes reference planes with 0.70 mm nearest ground spacing. CSI CK and D1 use In2 with In1 reference on both sides of the transition. D0 changes reference from In1 to In4 and has a maximum nearest ground distance of 1.400 mm. The largest CSI distance is 1.600 mm on CK_P. A new ground via at (116.850, 121.201) mm supports the processor breakout. CK_N moved 0.180 mm toward U1 with length compensation on In2. Verify this asymmetric bend and the new via field separately from the uniform sections. The nominal unused through-via lengths from the inner signal layers to the rear copper center are approximately 1.28 mm on CK/D1 and 0.29 mm on D0. Check these stubs and return inductance with a three-dimensional model or measured channel. Verify the 0.10 mm minimum nominal annular ring with the manufacturer.
 
 ### Reproduction
 

@@ -24,6 +24,7 @@ def verify_power_and_reference(b):
         # remaining pin escapes and require both feeds independently below.
         ("/HP_CORE", 0.2, None, 114),
         ("/V1V8", 0.254, None, 169),
+        ("/V3V3", 0.254, None, 348),
         ("/MAIN_SW", 0.55, "B.Cu", 2.63),
         ("/HP_SW", 0.55, "F.Cu", 2.68),
     ]:
@@ -116,7 +117,7 @@ def verify_power_and_reference(b):
             "other void samples",
             len(missing),
         )
-        if missing or worst > (2.18 if net.startswith("/CSI") else 0.71):
+        if missing or worst > (1.61 if net.startswith("/CSI") else 0.71):
             raise ValueError((net, worst, missing[:3]))
 
 
@@ -182,7 +183,10 @@ def check(project, output):
         print('U1', pin, cap, round(d, 4), 'mm pad centers')
         if a.GetNetname() != c.GetNetname() or d > limit:
             raise ValueError(cap + ' supply net or distance')
-    if project.name == 'hand_H2_2':
+    if project.name == 'hand_H2_2' or any(
+        isinstance(item, pcb.PCB_TEXT) and item.GetText().split() == ["ARMOTHY", "H2.2"]
+        for item in b.GetDrawings()
+    ):
         verify_power_and_reference(b)
     print('CAD regression only. Impedance, loop inductance and hardware behavior require separate verification.')
 
