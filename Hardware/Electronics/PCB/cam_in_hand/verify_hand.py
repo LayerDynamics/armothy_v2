@@ -11,6 +11,96 @@ import wx
 import pcbnew as pcb
 
 
+def verify_power_and_reference(b):
+    """Check drawn geometry only. Return-current density requires a field solution."""
+    tracks = list(b.GetTracks())
+    ground = [
+        list(t.GetPosition())
+        for t in tracks
+        if t.GetClass() == "PCB_VIA" and t.GetNetname() == "/GND"
+    ]
+    for name, width, side, limit in [
+        ("/HP_CORE", 0.2, None, 75),
+        ("/MAIN_SW", 0.55, "B.Cu", 2.63),
+        ("/HP_SW", 0.55, "F.Cu", 2.68),
+    ]:
+        items = [t for t in tracks if t.GetNetname() == name]
+        lines = [t for t in items if t.GetClass() == "PCB_TRACK"]
+        length = sum(t.GetLength() for t in lines) / 1e6
+        if (
+            not lines
+            or min(t.GetWidth() for t in lines) < round(width * 1e6)
+            or length > limit
+        ):
+            raise ValueError(name + " width or length")
+        if side and (
+            len(items) != len(lines)
+            or any(b.GetLayerName(t.GetLayer()) != side for t in lines)
+        ):
+            raise ValueError(name + " layer transition")
+        print(
+            name,
+            round(length, 4),
+            "mm total, minimum width",
+            min(t.GetWidth() for t in lines) / 1e6,
+        )
+    planes = {
+        b.GetLayerName(z.GetLayer()): z.GetFilledPolysList(z.GetLayer())
+        for z in b.Zones()
+    }
+    for net in [
+        "/CSI_CK_N",
+        "/CSI_CK_P",
+        "/CSI_D1_P",
+        "/CSI_D1_N",
+        "/CSI_D0_N",
+        "/CSI_D0_P",
+        "/USB_D_P",
+        "/USB_D_N",
+    ]:
+        ts = [t for t in b.GetTracks() if t.GetNetname() == net]
+        vs = [list(t.GetPosition()) for t in ts if t.GetClass() == "PCB_VIA"]
+        missing = []
+        transitions = 0
+        for t in ts:
+            if t.GetClass() != "PCB_TRACK":
+                continue
+            a = list(t.GetStart())
+            c = list(t.GetEnd())
+            n = math.ceil(math.dist(a, c) / 10000)
+            l = b.GetLayerName(t.GetLayer())
+            plane = planes["In1.Cu" if l in ["F.Cu", "In2.Cu"] else "In4.Cu"]
+            for i in range(n + 1):
+                for side in (-1, 0, 1):
+                    delta = [a[1] - c[1], c[0] - a[0]]
+                    p = [
+                        round(
+                            x
+                            + (y - x) * i / n
+                            + side * d * t.GetWidth() / 2 / math.dist(a, c)
+                        )
+                        for x, y, d in zip(a, c, delta)
+                    ]
+                    if not plane.Contains(pcb.VECTOR2I(*p)):
+                        # Own antipad and fill rounding are separate transition features.
+                        if min(math.dist(p, v) for v in vs) <= 450000:
+                            transitions += 1
+                        else:
+                            missing.append([l, *[round(u / 1e6, 3) for u in p]])
+        worst = max(min(math.dist(v, g) for g in ground) for v in vs) / 1e6
+        print(
+            net,
+            "max nearest ground via mm",
+            round(worst, 4),
+            "transition void samples",
+            transitions,
+            "other void samples",
+            len(missing),
+        )
+        if missing or worst > (2.18 if net.startswith("/CSI") else 0.71):
+            raise ValueError((net, worst, missing[:3]))
+
+
 def check(project, output):
     board = project / 'Armothy_Hand.kicad_pcb'
     output.mkdir(parents=True, exist_ok=False)
@@ -73,6 +163,8 @@ def check(project, output):
         print('U1', pin, cap, round(d, 4), 'mm pad centers')
         if a.GetNetname() != c.GetNetname() or d > limit:
             raise ValueError(cap + ' supply net or distance')
+    if project.name == 'hand_H2_2':
+        verify_power_and_reference(b)
     print('CAD regression only. Impedance, loop inductance and hardware behavior require separate verification.')
 
 
