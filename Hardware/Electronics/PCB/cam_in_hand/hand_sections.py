@@ -9,7 +9,9 @@ from scipy.sparse import coo_matrix
 from scipy.sparse.linalg import spsolve
 
 
-def solve(w, g, h, t=35, side=0, step=10, er=4.2, inner=False, other=1078.0, coat=12):
+def solve(
+    w, g, h, t=35, side=0, step=10, er=4.16, inner=False, other=1078.0, coat=15.24
+):
     def axis(keys):
         out = []
         keys = sorted(set(keys))
@@ -32,7 +34,11 @@ def solve(w, g, h, t=35, side=0, step=10, er=4.2, inner=False, other=1078.0, coa
         return np.array(out + [keys[-1]])
 
     x = axis([0, g / 2, g / 2 + w, g / 2 + w + side, 1100, 2200, 7000])
-    y = axis([-h, 0, t, t + coat, other + t if inner else 3500])
+    y = axis(
+        [-h, 0, t, t + 116.4, t + 816.4, t + 932.8, other + t]
+        if inner
+        else [-h, 0, 30.48, t, t + coat, 3500]
+    )
     a, b = np.meshgrid(x, y)
     idx = np.arange(a.size).reshape(a.shape)
     metal = (a >= g / 2) & (a <= g / 2 + w) & (b >= 0) & (b <= t)
@@ -42,13 +48,25 @@ def solve(w, g, h, t=35, side=0, step=10, er=4.2, inner=False, other=1078.0, coa
 
     def cap(e):
         dx, dy = np.diff(x), np.diff(y)
-        ey = np.where(
-            (y[1:] <= 0) | inner,
-            e,
-            np.where(y[1:] <= t + coat, 3.5 if e != 1 else 1, 1),
+        xc = (x[1:] + x[:-1])[None, :] / 2
+        yc = (y[1:] + y[:-1])[:, None] / 2
+        if inner:
+            # Core, near prepreg, blank core, far prepreg and opposing core.
+            pp = ((yc > 0) & (yc < t + 116.4)) | ((yc > t + 816.4) & (yc < t + 932.8))
+            mat = np.where(pp, e - 0.44, e) + 0 * xc
+        else:
+            cover = np.where((xc >= g / 2) & (xc <= g / 2 + w), t + coat, 30.48)
+            mat = np.where(yc < 0, e, np.where(yc < cover, 3.8, 1.0))
+        if e == 1:
+            mat[:] = 1.0
+        e1 = dy[:, None] * mat
+        e2 = dx[None, :] * mat
+        wx = (np.pad(e1, ((1, 0), (0, 0))) + np.pad(e1, ((0, 1), (0, 0)))) / 2 / dx
+        wy = (
+            (np.pad(e2, ((0, 0), (1, 0))) + np.pad(e2, ((0, 0), (0, 1))))
+            / 2
+            / dy[:, None]
         )
-        wx = ((np.r_[0, dy * ey] + np.r_[dy * ey, 0]) / 2)[:, None] / dx
-        wy = ((np.r_[0, dx] + np.r_[dx, 0]) / 2)[None, :] * (ey / dy)[:, None]
         u = np.r_[idx[:, :-1].ravel(), idx[:-1, :].ravel()]
         v = np.r_[idx[:, 1:].ravel(), idx[1:, :].ravel()]
         k = np.r_[wx.ravel(), wy.ravel()]
@@ -63,24 +81,34 @@ def solve(w, g, h, t=35, side=0, step=10, er=4.2, inner=False, other=1078.0, coa
     return round(2 / (299792458 * np.sqrt(cap(1) * cap(er))), 2)
 
 
+def section(w, p, inner, step=8, d=0):
+    return solve(
+        w - 5 * d,
+        p - w + 5 * d,
+        (130 if inner else 116.4) * (1 + 0.05 * d),
+        15.2 if inner else 35,
+        inner=inner,
+        step=step,
+        er=(4.6 if inner else 4.16) - 0.2 * d,
+    )
+
+
 if __name__ == "__main__":
-    print("Section, mesh um, nominal ohms, low scenario, high scenario")
-    for label, w, c, h, t, inner in [
-        ("fan", 140, 450, 130, 15.2, True),
-        ("open", 165, 1200, 130, 15.2, True),
-        ("open2", 155, 560, 130, 15.2, True),
-        ("USB", 160, 350, 116.4, 35, False),
-        ("CK", 105, 255, 130, 15.2, True),
-        ("D0", 105, 262, 130, 15.2, True),
-        ("previous wide gap", 125, 1200, 130, 15.2, True),
-        ("F escape", 125, 350, 116.4, 35, False),
+    for inner, w, p in [
+        (False, 170, 350),
+        (False, 140, 350),
+        (False, 150, 400),
+        (False, 210, 650),
+        (False, 210, 1000),
+        (False, 150, 450),
+        (True, 105, 255),
+        (True, 105, 262),
+        (True, 115, 297),
+        (True, 125, 350),
+        (True, 140, 450),
+        (True, 155, 560),
+        (True, 165, 1200),
     ]:
-        for step in [5]:
-            print(
-                label,
-                step,
-                *[
-                    solve(w + d, c - w - d, h * f, t, step=step, inner=inner, er=e)
-                    for d, f, e in [(0, 1, 4.2), (5, 0.95, 4.4), (-5, 1.05, 4)]
-                ],
-            )
+        print(
+            inner, w, p, *[section(w, p, inner, 6, d) for d in (0, -1, 1)], flush=True
+        )

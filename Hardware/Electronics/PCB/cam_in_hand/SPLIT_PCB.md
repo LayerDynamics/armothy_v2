@@ -42,7 +42,7 @@ Each USB conductor measures 11.3238 mm with one via. Each CSI conductor has two 
 
 ## H2.2 power and high-speed routing
 
-Board SHA-256 `297a96b9b49b2aed096d923cc5d05ec1b55c4aa9b51982c1fb1a6c45343ff7e9`. The schematic, schedule, sensor locations and six capacitor measurements above carry through. The PCB remains on engineering hold.
+Board SHA-256 `4f103cfeb32be0b84dd902d0ab53a44eb9f6628cca10e4d02d42438d4a2a8f3e`. The schematic, schedule, sensor locations and six capacitor measurements above carry through. The PCB remains on engineering hold.
 
 | Check | H2 | H2.2 |
 |---|---:|---:|
@@ -54,23 +54,59 @@ Board SHA-256 `297a96b9b49b2aed096d923cc5d05ec1b55c4aa9b51982c1fb1a6c45343ff7e9`
 
 U3 and L2 are rotated. C1 connects directly to [TLV62569 DBV](https://www.ti.com/lit/ds/symlink/tlv62569.pdf) VIN pin 4 over 1.8125 mm of 0.55 mm copper. The narrow 0.22 mm branch feeds enable pin 1. The return uses a direct rear connection and local stitching. Nearest ground via distances are 0.9175 mm at U3 pin 2 and 0.700 mm at C1 pin 2. Verify ripple and step load response at the pins. The switch trace length alone does not establish the input loop inductance.
 
-Core copper at 0.508 mm totals 48.24 of 74.91 mm drawn across branches. About 26.67 mm remains narrower, including 2.95 mm at 0.20 mm. The 1.8 V net retains 0.94 mm at 0.20 mm. Extract branch currents and ground drop under simultaneous loads before accepting either rail.
+### H2.2 in-place power changes
 
-### Candidate construction and limits
+Use the hash above for this revision. The earlier H2.2 at commit a69bd8b began with hash 297a96b9. The 437 pad records are unchanged. Two 0.85 mm back-layer feeds supply opposite sides of the processor from L1. The old narrow section beside CLK_CENTER was removed. Total core copper across all branches rose from 74.91 to 113.71 mm. The regression test now requires both rear feeds and checks every narrow section against the four U1 pins. The former total-length bound described a single feed.
 
-Use [JLC06161H-2116A](https://jlcpcb.com/impedance) for analysis only. No approved stack is embedded. Model outer copper at 35 µm over 116.4 µm dielectric and inner copper at 15.2 µm with 130 µm to adjacent ground. The alternative 3313 construction places those inner signals 550 µm from ground. Confirm the actual stack and [Espressif routing requirements](https://docs.espressif.com/projects/esp-hardware-design-guidelines/en/latest/esp32p4/pcb-layout-design-esp32p4.html) before release.
+| Routed copper | Earlier H2.2 | Current H2.2 |
+|---|---:|---:|
+| Core length below 0.508 mm | 26.669 mm | 3.282 mm, confined to the four U1 exits |
+| 1.8 V length below 0.254 mm | 0.941 mm | 0 mm |
+| 3.3 V length below 0.254 mm | 17.718 mm | 6.748 mm, minimum 0.150 mm at U1.51 |
 
-Run `python3 -B hand_sections.py` with NumPy and SciPy. The symmetric odd-mode calculation uses a 5 µm base mesh, assumed dielectric constant 4.2 and 12 µm cover above copper with dielectric constant 3.5. Sensitivity combines width ±5 µm at fixed pitch, adjacent dielectric thickness ∓5% and dielectric constant ±0.2. These scenarios are assumptions. They omit bends, width transitions, actual neighboring copper, drilling and connectors.
+The 3.3 V network includes a 1.35 mm rear trunk and additional vias at the regulator output. Check narrow local segments, especially the U1.51 USB supply and U1.75/77 branches. The [Espressif layout guidance](https://docs.espressif.com/projects/esp-hardware-design-guidelines/en/latest/esp32p4/pcb-layout-design-esp32p4.html) calls for 20 mil on VDD_LDO and VDD_DCDCC. The local exits still need review. Do not infer current capacity from total copper length.
+
+### Copper drop calculation
+
+The table gives modeled forward voltage loss at 20 °C in millivolts. Both boards use identical illustrative pin currents. These are stress scenarios, with no claim that measured peak loads match them.
+
+| Load | Earlier | Current |
+|---|---:|---:|
+| Core pin 26 | 67.10 | 23.77 |
+| Core pin 54 | 26.18 | 4.54 |
+| Core pin 76 | 49.61 | 20.52 |
+| Core pin 91 | 59.98 | 16.94 |
+| 1.8 V worst modeled load | 17.14 | 7.13 |
+| 3.3 V worst modeled load | 203.09 | 43.91 |
+| 3.3 V pin 75 | 121.09 | 26.11 |
+| 3.3 V pin 77 | 121.04 | 26.04 |
+
+The finite difference model uses 30 µm cells for the positive conductors. The return model uses 40 µm traces and 200 µm plane cells. It includes both saved ground pours. U1 exposed pad potential relative to U3 ground is 3.41 mV before and 3.42 mV after. With U2 ground at 0.62 mV, the current worst core loop estimate is 26.57 mV. This precision is for reproducibility only.
+
+Assumptions include 1 A divided evenly among core pins, 250 mA on 1.8 V and 1.675 A on 3.3 V. See hand_dc.py for individual currents and return assignments. Model limitations include rectangular pad envelopes, discrete contact points, solid via lands, 20 µm assumed barrel plating, a 0.20 mm through-hole proxy, fixed copper temperature and ideal converter output contacts. The calculation omits harness, switching transients, package impedance, capacitor bias and regulator dynamics. Measure actual loads, feedback point error, hot rail drop and transient response before release.
+
+### Construction and transition assessment
+
+Use the [JLC06161H-2116A published stack](https://jlcpcb.com/impedance) for analysis. Fabricator approval and a confirmed native stack remain open. Outer copper is 35 µm over 116.4 µm prepreg. Inner copper is 15.2 µm with 130 µm core to the nearest reference. The middle gap is 932.8 µm. Model dielectric constants are 4.16 for 2116, 4.6 for core and 3.8 for mask. Mask above trace is 15.24 µm and between traces is 30.48 µm.
 
 | Representative section | Width / pitch µm | Nominal Ω | Sensitivity Ω |
 |---|---:|---:|---:|
-| USB outer | 160 / 350 | 91.87 | 86.99–96.89 |
-| CSI inner | 105 / 255 | 99.59 | 93.90–105.65 |
-| CSI inner | 105 / 262 | 100.60 | 94.87–106.71 |
-| CSI separated inner | 165 / 1200 | 101.48 | 95.42–107.86 |
-| CSI example outer escape | 125 / 350 | 104.38 | 98.84–110.08 |
+| USB outer trunk | 170 / 350 | 90.27 | 85.39–95.30 |
+| USB rear fanout | 210 / 1000 | 92.47 | 86.98–98.16 |
+| CSI processor | 140 / 350 | 100.55 | 95.12–106.13 |
+| CSI processor fanout | 150 / 450 | 102.56 | 96.86–108.44 |
+| CSI camera | 150 / 400 | 100.31 | 94.82–105.97 |
+| CSI inner | 105 / 255 | 97.07 | 91.60–102.85 |
+| CSI inner | 105 / 262 | 98.05 | 92.52–103.87 |
+| CSI separated inner | 165 / 1200 | 98.17 | 92.42–104.19 |
 
-The example escape reaches beyond 110 Ω. Obtain an actual transition model and fabricator tolerances. Check 0.40 mm pads with 0.20 mm drills and 0.10 mm nominal annular rings for registration margin. The saved-fill screen samples centers and both edges at ≤10 µm intervals. It reports voids within 0.45 mm of each conductor's own via separately. No other void samples were found. Verify the transitions, reference current and channel on the finished stack.
+hand_sections.py applies width ±5 µm at fixed pitch, adjacent dielectric thickness ∓5% and dielectric constant ±0.2. These assumed corners are not supplier tolerances. The odd-mode cross sections exclude neighboring conductors, bends, via fields and connectors. The most widely separated portions and asymmetric breakouts need full channel extraction.
+
+Saved-fill sampling covers centers and both edges at ≤10 µm increments. It reports voids within 0.45 mm of each conductor's own via separately. No other void samples were found. USB changes reference planes with 0.70 mm nearest ground spacing. CSI CK and D1 use In2 with In1 reference on both sides of the transition. D0 changes reference from In1 to In4 and has a maximum nearest ground distance of 1.575 mm. The largest CSI distance is 2.172 mm on CK_N. The nominal unused through-via lengths from the inner signal layers to the rear copper center are approximately 1.28 mm on CK/D1 and 0.29 mm on D0. Check these stubs and return inductance with a three-dimensional model or measured channel. Verify the 0.10 mm minimum nominal annular ring with the manufacturer.
+
+### Reproduction
+
+Use KiCad Python for hand_extract.py with the board path and a new external JSON output path. With NumPy and SciPy installed, run hand_dc.py with that JSON and 0.03 for forward loss, then 0.04 loaded for the return solution. Run hand_sections.py for the impedance sweep. Save raw outputs under the authorized external artifact directory.
 
 Run from this directory with KiCad CLI on PATH and a fresh evidence directory. The check covers ERC, saved and refilled DRC with schematic parity, component schedule correspondence, signal lengths, via counts, ground layer assignments and capacitor proximity. It does not qualify the board electrically.
 

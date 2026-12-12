@@ -20,7 +20,10 @@ def verify_power_and_reference(b):
         if t.GetClass() == "PCB_VIA" and t.GetNetname() == "/GND"
     ]
     for name, width, side, limit in [
-        ("/HP_CORE", 0.2, None, 75),
+        # Two additional rear branches increase total copper length. Bound the
+        # remaining pin escapes and require both feeds independently below.
+        ("/HP_CORE", 0.2, None, 114),
+        ("/V1V8", 0.254, None, 169),
         ("/MAIN_SW", 0.55, "B.Cu", 2.63),
         ("/HP_SW", 0.55, "F.Cu", 2.68),
     ]:
@@ -44,6 +47,22 @@ def verify_power_and_reference(b):
             "mm total, minimum width",
             min(t.GetWidth() for t in lines) / 1e6,
         )
+    core = [t for t in tracks if t.GetNetname()=="/HP_CORE" and t.GetClass()=="PCB_TRACK"]
+    narrow = [t for t in core if t.GetWidth() < 508000]
+    if sum(t.GetLength() for t in narrow) > 3283000:
+        raise ValueError("Core escape length increased")
+    pins = [list(b.FindFootprintByReference("U1").FindPadByNumber(pin).GetPosition())
+            for pin in ("26", "54", "76", "91")]
+    for t in narrow:
+        if b.GetLayerName(t.GetLayer())!="F.Cu" or not any(
+            max(math.dist(list(pt), pin) for pt in (t.GetStart(), t.GetEnd())) < 1000000
+            for pin in pins):
+            raise ValueError("Core restriction outside a local U1 escape")
+    for upper in (True,False):
+        feed = sum(t.GetLength() for t in core if t.GetWidth()>=850000
+            and b.GetLayerName(t.GetLayer())=="B.Cu" and (t.GetStart().y<107500000)==upper)
+        if feed<18000000:
+            raise ValueError("Missing rear core feed")
     planes = {
         b.GetLayerName(z.GetLayer()): z.GetFilledPolysList(z.GetLayer())
         for z in b.Zones()
