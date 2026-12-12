@@ -1,0 +1,18 @@
+References,File,Source,Status,SHA256
+C101 C102 C103 C104 C105 C106 C109 C111 C112 C113 C114 C201 C202 C203 C204 C205 C206 C209 C211 C212 C213 C214 C42,${KICAD10_3DMODEL_DIR}/Capacitor_SMD.3dshapes/C_0402_1005Metric.step,KiCad 10 stock package,Resolved and BRep valid,03e44c4b2b727b8d4b6b1fd598cbd12dd5e614f1dfeefa96a92a07e3a3b312a2
+C30 C41,${KICAD10_3DMODEL_DIR}/Capacitor_SMD.3dshapes/C_0603_1608Metric.step,KiCad 10 stock package,Resolved and BRep valid,4857b3dc717675bf1fb22edda622ac3b3ae03cf44d81eefaf3fa3ba3a86d84c1
+C107 C108 C207 C208 C31,${KICAD10_3DMODEL_DIR}/Capacitor_SMD.3dshapes/C_0805_2012Metric.step,KiCad 10 stock package,Resolved and BRep valid,9a669c1a2f1ea25b88b401acef6efeaa80a067bd7da9db6993de719a7fbe155c
+J40,${KICAD10_3DMODEL_DIR}/Connector_PinHeader_2.54mm.3dshapes/PinHeader_1x02_P2.54mm_Vertical.step,KiCad 10 stock package,Resolved and BRep valid,ea4d0799007ebdd3945072bf255d673d2fe87eb05fda85fd8d7993ad9397da41
+J30,${KICAD10_3DMODEL_DIR}/Connector_PinHeader_2.54mm.3dshapes/PinHeader_1x04_P2.54mm_Vertical.step,KiCad 10 stock package,Resolved and BRep valid,a74079b8d06bda78847623b39ee1855ffd1d9a8c1e896b349e4f1dc2056d44d9
+FB101 FB102 FB201 FB202,${KICAD10_3DMODEL_DIR}/Inductor_SMD.3dshapes/L_0603_1608Metric.step,KiCad 10 stock package,Resolved and BRep valid,b0136ad7160588d2f5dac8c85da84a35646db656b5bc54bbb873b6b548eedbb3
+L101 L201,${KICAD10_3DMODEL_DIR}/Inductor_SMD.3dshapes/L_1008_2520Metric.step,KiCad 10 stock package,Resolved and BRep valid,668211b41c20173a79370d5022674ffbcde71227caefcb073f67734f4f34ba90
+U101 U102 U201 U202,${KICAD10_3DMODEL_DIR}/Package_TO_SOT_SMD.3dshapes/SOT-23-5.step,KiCad 10 stock package,Resolved and BRep valid,720a6eab0024069bbee68e7cb4c3ff1149468a34611225cdc852662c5d0ec2b7
+Q101 Q201,${KICAD10_3DMODEL_DIR}/Package_TO_SOT_SMD.3dshapes/SOT-563.step,KiCad 10 stock package,Resolved and BRep valid,76c34aa4905777c0a8abe4718019904a3a9f8343cab7cc056f4516b7ef5165fc
+U103 U203,${KICAD10_3DMODEL_DIR}/Package_TO_SOT_SMD.3dshapes/TSOT-23-5.step,KiCad 10 stock package,Resolved and BRep valid,5120f0cee43ef7743cc08408d2c12f234fcac7355386e330a3a16f336e23da8d
+R101 R102 R103 R104 R105 R106 R107 R201 R202 R203 R204 R205 R206 R207 R41 R42 R43 R44,${KICAD10_3DMODEL_DIR}/Resistor_SMD.3dshapes/R_0402_1005Metric.step,KiCad 10 stock package,Resolved and BRep valid,91507e5af4251cb4ef38e04889c9b98da29904432bd83786bba13ae9b605eacb
+J102 J202,${KIPRJMOD}/ArmothyVision.3dshapes/DF37NC-30DS.step,Armothy A3 dimensional model,Resolved and BRep valid,1d63b62c36cc496538572b97af53b7ebacffb2164201e80ef680cf0c8ee443ab
+Y101 Y201,${KIPRJMOD}/ArmothyVision.3dshapes/ECS-2520MV.step,Armothy A3 dimensional model,Resolved and BRep valid,53d72028818e5df3d00826b460e8cc4c3dd172a2d4b9f2486aa63eb1b2fa1b34
+U30,${KIPRJMOD}/ArmothyVision.3dshapes/MLX90640-BAB.step,Armothy A3 dimensional model,Resolved and BRep valid,b59ab9bbc30de384b14b9bd1233fb6771b3c0aafe424d697d97433188d9df4f1
+J101 J201,${KIPRJMOD}/ArmothyVision.3dshapes/Molex_200528-0150.step,Armothy A3 dimensional model,Resolved and BRep valid,3955beab9d9d6a92f016c3a47b520789f30f1fe2fbd78adbca1febe651c93210
+J102 J202,${KIPRJMOD}/ArmothyVision.3dshapes/SC0893-visible.step,Armothy A3 dimensional model,Resolved and BRep valid,32ff28ca60e98e3ac7b637ee7080635665227b9a6759fd2c2d491275f810218b
+U40,${KIPRJMOD}/ArmothyVision.3dshapes/VL53L5CXV0GC-1.step,Armothy A3 dimensional model,Resolved and BRep valid,82e11ba2fcae5b6a8c367d06f88b41618ad5ea43fe229bcd30febc7401ce6afc

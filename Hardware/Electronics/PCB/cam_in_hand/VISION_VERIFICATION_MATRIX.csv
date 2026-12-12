@@ -1,0 +1,63 @@
+Requirement,Test,Procedure,Acceptance,Revision,Result,Measurement,Evidence
+REQ-03,V-A01,Clean export — Archive A3 and select A5,No legacy sensor in active sources,A5 d5676dea / VIS-B 3ddbbe4f,PENDING,,verify.py
+REQ-02,V-A02,Bench — Stress independent DMA buffers,Both profiles sustained simultaneously,A5 d5676dea / VIS-B 3ddbbe4f,PENDING,,Pending
+REQ-02,V-A03,Bench — Measure common pulsed target,Maximum midpoint offset 100 us,A5 d5676dea / VIS-B 3ddbbe4f,PENDING,,Pending
+REQ-13,V-A04,Bench — Confirm V8.0 modes and supply,Exact flex and pin modes confirmed with sample,A5 d5676dea / VIS-B 3ddbbe4f,PENDING,,Pending
+REQ-11,V-A05,Bench — Measure bulk transport,60 VGA and 15 full pairs per second within latency limits,A5 d5676dea / VIS-B 3ddbbe4f,PENDING,,Pending
+REQ-04,V-A06,Bench — Log queue peaks and overflow,No silent loss under host stalls,A5 d5676dea / VIS-B 3ddbbe4f,PENDING,,Pending
+REQ-04,V-A07,Bench — Probe and reset each camera,Independent restart with new epoch,A5 d5676dea / VIS-B 3ddbbe4f,PENDING,,Pending
+REQ-01,V-B01,CAD and bench — Relocate 10 nF and 4.7 uF to pin 51,HF within 2 mm bulk within 3 mm and short loops,A5 d5676dea / VIS-B 3ddbbe4f,PENDING,,Pending
+REQ-01,V-B02,CAD and bench — Relocate 10 nF and 1 uF to pin 41,HF within 2 mm bulk within 3 mm and short loops,A5 d5676dea / VIS-B 3ddbbe4f,PENDING,,Pending
+REQ-01,V-B03,CAD and bench — Dedicated 10 uF each at pins 75 and 77,Both within 3 mm and short ground paths,A5 d5676dea / VIS-B 3ddbbe4f,PENDING,,Pending
+REQ-01,V-B04,CAD and bench — Expand after package escape,0.508 mm main path and demonstrated escape capacity,A5 d5676dea / VIS-B 3ddbbe4f,PENDING,,Pending
+REQ-01,V-B05,CAD and bench — Model rails and ground under simultaneous load,All pin limits met over load and tolerance,A5 d5676dea / VIS-B 3ddbbe4f,SIMULATED,6.759 mV supply drop and 1.925 mV return rise at assumed load,a5-power/review.md
+REQ-01,V-B06,CAD and bench — Scope rails during start and brownout,Correct sequence and repeatable recovery,A5 d5676dea / VIS-B 3ddbbe4f,PENDING,,Pending
+REQ-01,V-B07,CAD and bench — Measure connected copper after refill,All main paths at least 0.508 mm,A5 d5676dea / VIS-B 3ddbbe4f,PENDING,,Pending
+REQ-01,V-B08,CAD and bench — Check In2 and rear paths,Main paths at least 0.254 mm,A5 d5676dea / VIS-B 3ddbbe4f,PENDING,,Pending
+REQ-01,V-B09,CAD and bench — Qualify 162k and 36k under load,3.300 V nominal and loads within spec,A5 d5676dea / VIS-B 3ddbbe4f,PENDING,,Pending
+REQ-04,V-B10,CAD and bench — Scope startup and loaded frequency,No vias and oscillator within spec,A5 d5676dea / VIS-B 3ddbbe4f,PENDING,,Pending
+REQ-01,V-B11,CAD and bench — Add simultaneous peaks and cable losses,Measured worst rail and temperature within limits,A5 d5676dea / VIS-B 3ddbbe4f,SIMULATED,4.510 V at J2 for assumed cable and load,a5-power/review.md
+REQ-02,V-C01,Channel test — Retune with fab data,90–110 ohms at process corners,A5 d5676dea / VIS-B 3ddbbe4f,PENDING,,Pending
+REQ-02,V-C02,Channel test — Reduce distance or model return,Transition passes channel analysis,A5 d5676dea / VIS-B 3ddbbe4f,PENDING,,Pending
+REQ-11,V-C03,Channel test — Solve actual stack tolerances,USB 81–99 and CSI 90–110 ohms,A5 d5676dea / VIS-B 3ddbbe4f,PENDING,,Pending
+REQ-02,V-C04,Channel test — Measure six traces,Within 0.254 mm per pair and 0.762 mm across pairs,A5 d5676dea / VIS-B 3ddbbe4f,PENDING,,Pending
+REQ-11,V-C05,Channel test — Project traces after drill subtraction,Zero uncovered track area,A5 d5676dea / VIS-B 3ddbbe4f,CAD ONLY,Zero uncovered USB track area in nominal projection,VISION_RELEASE.md
+REQ-11,V-C06,Channel test — Check cables and connectors under motion,480 Mb/s enumeration and both profiles sustained,A5 d5676dea / VIS-B 3ddbbe4f,PENDING,,Pending
+REQ-02,V-C07,Channel test — Check PCLK setup and hold,Positive margins and clean raw frames,A5 d5676dea / VIS-B 3ddbbe4f,PENDING,,Pending
+REQ-04,V-C08,Channel test — Exercise flash and PSRAM during capture,No boot or memory errors,A5 d5676dea / VIS-B 3ddbbe4f,PENDING,,Pending
+REQ-11,V-C09,Channel test — Measure all four power combinations,No out-of-rating voltages or reverse feed,A5 d5676dea / VIS-B 3ddbbe4f,PENDING,,Pending
+REQ-09,V-D01,Bench — Split buses or bound outputs,Under 80 percent measured and no missed deadlines,A5 d5676dea / VIS-B 3ddbbe4f,PENDING,,VISION_DECISIONS.md · estimate
+REQ-10,V-D02,Bench — Timestamp and interpolate poses,Reject stale data at both profiles,A5 d5676dea / VIS-B 3ddbbe4f,PENDING,,Pending
+REQ-09,V-D03,Bench — Perform T01–T08,Drift at most 1 C and error at most 2 C,A5 d5676dea / VIS-B 3ddbbe4f,PENDING,,Pending
+REQ-08,V-D04,Bench — Inspect installed exclusion cones,No obstruction at tolerance limits,A5 d5676dea / VIS-B 3ddbbe4f,PENDING,,mechanical/ · study
+REQ-10,V-D05,Bench — Fit extrinsics at multiple depths,Held-out registration residuals within measured cell footprint,A5 d5676dea / VIS-B 3ddbbe4f,PENDING,,Pending
+REQ-08,V-D06,Bench — Preserve count sigma and status,Invalid and mixed targets withheld,A5 d5676dea / VIS-B 3ddbbe4f,PENDING,,Pending
+REQ-09,V-D07,Bench — Timestamp each half,Reject stale or mismatched halves,A5 d5676dea / VIS-B 3ddbbe4f,PENDING,,Pending
+REQ-08,V-D08,Bench — Compare emitter on and off,No unflagged error beyond profile limits,A5 d5676dea / VIS-B 3ddbbe4f,PENDING,,Pending
+REQ-08,V-D09,Bench — Check B4 and both ground vias,Spreader contacts full pad and two vias,A5 d5676dea / VIS-B 3ddbbe4f,PENDING,,Pending
+REQ-05,V-E01,CAD and metrology — Fit rigid seat,Registered optics stay calibrated through motion,A5 d5676dea / VIS-B 3ddbbe4f,PENDING,,mechanical/ · study
+REQ-06,V-E02,CAD and metrology — Chart test matched eyes,200 mm accuracy and full range verified,A5 d5676dea / VIS-B 3ddbbe4f,PENDING,,Pending
+REQ-12,V-E03,CAD and metrology — Model 6.5 mm neck,Supplier dimensions agree with installed sample,A5 d5676dea / VIS-B 3ddbbe4f,PENDING,,mechanical/ · study
+REQ-12,V-E04,CAD and metrology — Check bend and mating stack,Compliant bend and connector seating,A5 d5676dea / VIS-B 3ddbbe4f,PENDING,,Pending
+REQ-07,V-E05,CAD and metrology — Sweep 0–40 mm jaws,Clear or explicitly masked in all sensors,A5 d5676dea / VIS-B 3ddbbe4f,PENDING,,Pending
+REQ-05,V-E06,CAD and metrology — Repeat after endurance,Depth remains in range after 10000 cycles,A5 d5676dea / VIS-B 3ddbbe4f,PENDING,,Pending
+REQ-16,V-E07,CAD and metrology — Measure mass CG and force,Within wrist ratings over travel,A5 d5676dea / VIS-B 3ddbbe4f,PENDING,,Pending
+REQ-05,V-E08,CAD and metrology — Check STEP and board datums,42 mm eyes at Y12.3 and centerline X36,A5 d5676dea / VIS-B 3ddbbe4f,CAD ONLY,Nominal 42 mm spacing preserved,mechanical/build_seat.py
+REQ-12,V-E09,CAD and metrology — Validate STEP against drawings,All mating envelopes verified,A5 d5676dea / VIS-B 3ddbbe4f,PENDING,,Pending
+REQ-13,V-F01,Inspection — Obtain exact parts and sources,All fitted parts available,A5 d5676dea / VIS-B 3ddbbe4f,PENDING,,Pending
+REQ-13,V-F02,Inspection — Confirm inventory and migration,Qualified supply path,A5 d5676dea / VIS-B 3ddbbe4f,PENDING,,Pending
+REQ-13,V-F03,Inspection — Cost 1 5 10 100 units,All line items and landed totals supported,A5 d5676dea / VIS-B 3ddbbe4f,PENDING,,Pending
+REQ-13,V-F04,Inspection — Verify bias and ratings,All 87 candidates checked,A5 d5676dea / VIS-B 3ddbbe4f,PENDING,,Pending
+REQ-15,V-F05,Clean export — Version product files,Clean export opens and passes checks,A5 d5676dea / VIS-B 3ddbbe4f,PASS,Isolated staged export validated,verify.py --strict / export.TJXmnP
+REQ-14,V-F06,Clean export — Run strict CAD checks,No findings ignored checks or exclusions,A5 d5676dea / VIS-B 3ddbbe4f,PASS,"6 reports clean including saved and refilled copper, parity and ERC. Zero ignored or excluded.",verify.py --strict / export.TJXmnP/reports
+REQ-15,V-F07,Inspection — Generate M5 package,Independent CAM and checksum review,A5 d5676dea / VIS-B 3ddbbe4f,PENDING,,Pending
+REQ-15,V-F08,Clean export — Verify original SHA256,18 original files identical,A5 d5676dea / VIS-B 3ddbbe4f,PASS,Both original 18-file sets independently matched,baseline.sha256 + carrier_git.sha256
+REQ-12,V-F09,Inspection — Reconcile schematic PCB BOM STEP,All fitted and mating positions represented,A5 d5676dea / VIS-B 3ddbbe4f,PENDING,,Pending
+REQ-04,V-G01,Robot test — Build isolated ESP application,Raw paired capture and transport demonstrated,A5 d5676dea / VIS-B 3ddbbe4f,PARTIAL,P4 diagnostic builds only,a5-fw/worker-result.md
+REQ-10,V-G02,Robot test — Receive rectify and reconstruct,Measured coverage and error meet both profiles,A5 d5676dea / VIS-B 3ddbbe4f,PARTIAL,Synthetic stereo replay at 200 mm in both profiles,host/test_fusion.py
+REQ-06,V-G03,Robot test — Calibrate wrist to camera,Known robot targets within profile limits,A5 d5676dea / VIS-B 3ddbbe4f,PENDING,,host/ and firmware/ · partial
+REQ-07,V-G04,Robot test — Interpolate synchronized poses,All moving distance tests pass,A5 d5676dea / VIS-B 3ddbbe4f,PENDING,,host/ and firmware/ · partial
+REQ-10,V-G05,Robot test — Inject failures and reconnect,No cross-epoch fusion,A5 d5676dea / VIS-B 3ddbbe4f,PENDING,,host/ and firmware/ · partial
+REQ-16,V-G06,Robot test — Isolate processes and repeat control checks,Watchdog and gravity invariants preserved,A5 d5676dea / VIS-B 3ddbbe4f,PENDING,,host/ and firmware/ · partial
+REQ-16,V-G07,Robot test — Run full qualification,8 hours and 10000 cycles pass,A5 d5676dea / VIS-B 3ddbbe4f,PENDING,,host/ and firmware/ · partial
+REQ-10,V-G08,Robot test — Expose timing skew loss and health,Injected faults visible to operator,A5 d5676dea / VIS-B 3ddbbe4f,PENDING,,host/ and firmware/ · partial

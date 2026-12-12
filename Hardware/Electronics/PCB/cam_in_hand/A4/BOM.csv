@@ -1,0 +1,116 @@
+Reference,Value,Footprint,Selection,Status,Source
+U1,ESP32-P4NRW32X,ArmothyVision:P4X_QFN104,ESP32-P4NRW32X,Candidate only,
+J1,SM05B-SRSS-TB,Connector_JST:JST_SH_SM05B-SRSS-TB_1x05-1MP_P1.00mm_Horizontal,SM05B-SRSS-TB,Candidate only,
+J2,B2B-PH-K,Connector_JST:JST_PH_B2B-PH-K_1x02_P2.00mm_Vertical,B2B-PH-K,Candidate only,
+U2,TLV62569DBVR,Package_TO_SOT_SMD:SOT-23-5,TLV62569DBVR,Candidate only,
+U3,TLV62569DBVR,Package_TO_SOT_SMD:SOT-23-5,TLV62569DBVR,Candidate only,
+L1,1uH 3A,Inductor_SMD:L_1008_2520Metric,TFM252010ALM-1R0MTAA,Candidate only,
+L2,1uH 3A,Inductor_SMD:L_1008_2520Metric,TFM252010ALM-1R0MTAA,Candidate only,
+U4,W25Q128JVSIQ,Package_SO:SOIC-8_5.3x5.3mm_P1.27mm,W25Q128JVSIQ,Candidate only,
+Y1,40MHz 10ppm,Crystal:Crystal_SMD_3225-4Pin_3.2x2.5mm,XF40M00000S408,Candidate only,
+U5,TLV75518PDBVR,Package_TO_SOT_SMD:SOT-23-5,TLV75518PDBVR,Candidate only,
+U6,TLV75528PDBVR,Package_TO_SOT_SMD:SOT-23-5,TLV75528PDBVR,Candidate only,
+U7,TLV75512PDBVR,Package_TO_SOT_SMD:SOT-23-5,TLV75512PDBVR,Candidate only,
+Y2,ECS-2520MV-240-BN-TR,ArmothyVision:Oscillator_SMD_ECS_2520MV_2.5x2.0mm,ECS-2520MV-240-BN-TR,Candidate only,
+J3,OV9281 L DVP,ArmothyVision:DF30FC-24DS-0.4V,DF30FC-24DS-0.4V(82) + KLT-E4MPF-OV9281 V8.0,Socket EOL planned - camera quote open,https://www.digikey.com/en/products/detail/hirose-electric-co-ltd/DF30FC-24DS-0-4V-82/685417
+J4,OV9281 R CSI,ArmothyVision:DF30FC-24DS-0.4V,DF30FC-24DS-0.4V(82) + KLT-E4MPF-OV9281 V8.0,Socket EOL planned - camera quote open,https://www.digikey.com/en/products/detail/hirose-electric-co-ltd/DF30FC-24DS-0-4V-82/685417
+U30,MLX90640ESF-BAB-000-TU,ArmothyVision:Melexis_TO-39-4_MLX90640_BAB,MLX90640ESF-BAB-000-TU,Candidate only,
+U40,VL53L5CXV0GC/1,ArmothyVision:VL53L5CXV0GC-1,VL53L5CXV0GC/1,Candidate only,
+R1,499k,Resistor_SMD:R_0402_1005Metric,RC0402FR-07499KL,Yageo 1% thick film candidate - check tolerance and TCR,https://www.digikey.com/en/products/detail/yageo/RC0402FR-07499KL/726622
+R2,499k,Resistor_SMD:R_0402_1005Metric,RC0402FR-07499KL,Yageo 1% thick film candidate - check tolerance and TCR,https://www.digikey.com/en/products/detail/yageo/RC0402FR-07499KL/726622
+R3,162k,Resistor_SMD:R_0402_1005Metric,RC0402FR-07162KL,Yageo 1% thick film candidate - check tolerance and TCR,https://www.digikey.com/en/products/detail/yageo/RC0402FR-07162KL/5281236
+R4,36k,Resistor_SMD:R_0402_1005Metric,RC0402FR-0736KL,Yageo 1% thick film candidate - check tolerance and TCR,https://www.digikey.com/en/products/detail/yageo/RC0402FR-0736KL/726598
+R5,10k,Resistor_SMD:R_0402_1005Metric,RC0402FR-0710KL,Yageo 1% thick film candidate - check tolerance and TCR,https://www.digikey.com/en/products/detail/yageo/RC0402FR-0710KL/726523
+R6,10k,Resistor_SMD:R_0402_1005Metric,RC0402FR-0710KL,Yageo 1% thick film candidate - check tolerance and TCR,https://www.digikey.com/en/products/detail/yageo/RC0402FR-0710KL/726523
+R7,10k,Resistor_SMD:R_0402_1005Metric,RC0402FR-0710KL,Yageo 1% thick film candidate - check tolerance and TCR,https://www.digikey.com/en/products/detail/yageo/RC0402FR-0710KL/726523
+R8,10k,Resistor_SMD:R_0402_1005Metric,RC0402FR-0710KL,Yageo 1% thick film candidate - check tolerance and TCR,https://www.digikey.com/en/products/detail/yageo/RC0402FR-0710KL/726523
+R9,4k02,Resistor_SMD:R_0402_1005Metric,RC0402FR-074K02L,Yageo 1% thick film candidate - check tolerance and TCR,https://www.digikey.com/en/products/detail/yageo/RC0402FR-074K02L/2827594
+R10,4k02,Resistor_SMD:R_0402_1005Metric,RC0402FR-074K02L,Yageo 1% thick film candidate - check tolerance and TCR,https://www.digikey.com/en/products/detail/yageo/RC0402FR-074K02L/2827594
+R11,47k,Resistor_SMD:R_0402_1005Metric,RC0402FR-0747KL,Yageo 1% thick film candidate - check tolerance and TCR,https://www.digikey.com/en/products/detail/yageo/RC0402FR-0747KL/729563
+R12,68k,Resistor_SMD:R_0402_1005Metric,RC0402FR-0768KL,Yageo 1% thick film candidate - check tolerance and TCR,https://www.digikey.com/en/products/detail/yageo/RC0402FR-0768KL/726651
+R13,2k2,Resistor_SMD:R_0402_1005Metric,RC0402FR-072K2L,Yageo 1% thick film candidate - check tolerance and TCR,https://www.digikey.com/en/products/detail/yageo/RC0402FR-072K2L/726553
+R14,2k2,Resistor_SMD:R_0402_1005Metric,RC0402FR-072K2L,Yageo 1% thick film candidate - check tolerance and TCR,https://www.digikey.com/en/products/detail/yageo/RC0402FR-072K2L/726553
+R15,22,Resistor_SMD:R_0402_1005Metric,RC0402FR-0722RL,Yageo 1% thick film candidate - check tolerance and TCR,https://www.digikey.com/en/products/detail/yageo/RC0402FR-0722RL/729509
+R16,22,Resistor_SMD:R_0402_1005Metric,RC0402FR-0722RL,Yageo 1% thick film candidate - check tolerance and TCR,https://www.digikey.com/en/products/detail/yageo/RC0402FR-0722RL/729509
+R17,33,Resistor_SMD:R_0402_1005Metric,RC0402FR-0733RL,Yageo 1% thick film candidate - check tolerance and TCR,https://www.digikey.com/en/products/detail/yageo/RC0402FR-0733RL/726593
+R18,22,Resistor_SMD:R_0402_1005Metric,RC0402FR-0722RL,Yageo 1% thick film candidate - check tolerance and TCR,https://www.digikey.com/en/products/detail/yageo/RC0402FR-0722RL/729509
+R19,10k,Resistor_SMD:R_0402_1005Metric,RC0402FR-0710KL,Yageo 1% thick film candidate - check tolerance and TCR,https://www.digikey.com/en/products/detail/yageo/RC0402FR-0710KL/726523
+R20,10k,Resistor_SMD:R_0402_1005Metric,RC0402FR-0710KL,Yageo 1% thick film candidate - check tolerance and TCR,https://www.digikey.com/en/products/detail/yageo/RC0402FR-0710KL/726523
+R21,10k,Resistor_SMD:R_0402_1005Metric,RC0402FR-0710KL,Yageo 1% thick film candidate - check tolerance and TCR,https://www.digikey.com/en/products/detail/yageo/RC0402FR-0710KL/726523
+R22,2k2,Resistor_SMD:R_0402_1005Metric,RC0402FR-072K2L,Yageo 1% thick film candidate - check tolerance and TCR,https://www.digikey.com/en/products/detail/yageo/RC0402FR-072K2L/726553
+R23,2k2,Resistor_SMD:R_0402_1005Metric,RC0402FR-072K2L,Yageo 1% thick film candidate - check tolerance and TCR,https://www.digikey.com/en/products/detail/yageo/RC0402FR-072K2L/726553
+R24,1M,Resistor_SMD:R_0402_1005Metric,RC0402FR-071ML,Yageo 1% thick film candidate - check tolerance and TCR,https://www.digikey.com/en/products/detail/yageo/RC0402FR-071ML/726515
+R41,47k,Resistor_SMD:R_0402_1005Metric,RC0402FR-0747KL,Yageo 1% thick film candidate - check tolerance and TCR,https://www.digikey.com/en/products/detail/yageo/RC0402FR-0747KL/729563
+R42,47k,Resistor_SMD:R_0402_1005Metric,RC0402FR-0747KL,Yageo 1% thick film candidate - check tolerance and TCR,https://www.digikey.com/en/products/detail/yageo/RC0402FR-0747KL/729563
+R43,47k,Resistor_SMD:R_0402_1005Metric,RC0402FR-0747KL,Yageo 1% thick film candidate - check tolerance and TCR,https://www.digikey.com/en/products/detail/yageo/RC0402FR-0747KL/729563
+R44,47k,Resistor_SMD:R_0402_1005Metric,RC0402FR-0747KL,Yageo 1% thick film candidate - check tolerance and TCR,https://www.digikey.com/en/products/detail/yageo/RC0402FR-0747KL/729563
+C1,10u,Capacitor_SMD:C_0603_1608Metric,GRM188R61A106KE69D,Murata candidate - verify bias and tolerance,https://www.digikey.com/en/products/detail/murata-electronics/GRM188R61A106KE69D/5027559
+C2,22u,Capacitor_SMD:C_0805_2012Metric,GRM21BR61A226ME44L,Murata candidate - verify bias and tolerance,https://www.digikey.com/en/products/detail/murata-electronics/GRM21BR61A226ME44L/4905527
+C3,10u,Capacitor_SMD:C_0603_1608Metric,GRM188R61A106KE69D,Murata candidate - verify bias and tolerance,https://www.digikey.com/en/products/detail/murata-electronics/GRM188R61A106KE69D/5027559
+C4,22u,Capacitor_SMD:C_0805_2012Metric,GRM21BR61A226ME44L,Murata candidate - verify bias and tolerance,https://www.digikey.com/en/products/detail/murata-electronics/GRM21BR61A226ME44L/4905527
+C5,22p,Capacitor_SMD:C_0402_1005Metric,GRM1555C1H220JA01D,Murata candidate - verify bias and tolerance,https://www.digikey.com/en/products/detail/murata-electronics/GRM1555C1H220JA01D/3175200
+C6,1u,Capacitor_SMD:C_0402_1005Metric,GRM155R61A105KE15D,Murata candidate - verify bias and tolerance,https://www.digikey.com/en/products/detail/murata-electronics/GRM155R61A105KE15D/965904
+C7,12p,Capacitor_SMD:C_0402_1005Metric,GRM1555C1H120JA01D,Murata candidate - verify bias and tolerance,https://www.digikey.com/en/products/detail/murata-electronics/GRM1555C1H120JA01D/3721281
+C8,12p,Capacitor_SMD:C_0402_1005Metric,GRM1555C1H120JA01D,Murata candidate - verify bias and tolerance,https://www.digikey.com/en/products/detail/murata-electronics/GRM1555C1H120JA01D/3721281
+C9,100n,Capacitor_SMD:C_0402_1005Metric,GRM155R71C104KA88D,Murata candidate - verify bias and tolerance,https://www.digikey.com/en/products/detail/murata-electronics/GRM155R71C104KA88D/702802
+C10,100n,Capacitor_SMD:C_0402_1005Metric,GRM155R71C104KA88D,Murata candidate - verify bias and tolerance,https://www.digikey.com/en/products/detail/murata-electronics/GRM155R71C104KA88D/702802
+C11,100n,Capacitor_SMD:C_0402_1005Metric,GRM155R71C104KA88D,Murata candidate - verify bias and tolerance,https://www.digikey.com/en/products/detail/murata-electronics/GRM155R71C104KA88D/702802
+C12,100n,Capacitor_SMD:C_0402_1005Metric,GRM155R71C104KA88D,Murata candidate - verify bias and tolerance,https://www.digikey.com/en/products/detail/murata-electronics/GRM155R71C104KA88D/702802
+C13,100n,Capacitor_SMD:C_0402_1005Metric,GRM155R71C104KA88D,Murata candidate - verify bias and tolerance,https://www.digikey.com/en/products/detail/murata-electronics/GRM155R71C104KA88D/702802
+C14,100n,Capacitor_SMD:C_0402_1005Metric,GRM155R71C104KA88D,Murata candidate - verify bias and tolerance,https://www.digikey.com/en/products/detail/murata-electronics/GRM155R71C104KA88D/702802
+C15,100n,Capacitor_SMD:C_0402_1005Metric,GRM155R71C104KA88D,Murata candidate - verify bias and tolerance,https://www.digikey.com/en/products/detail/murata-electronics/GRM155R71C104KA88D/702802
+C16,100n,Capacitor_SMD:C_0402_1005Metric,GRM155R71C104KA88D,Murata candidate - verify bias and tolerance,https://www.digikey.com/en/products/detail/murata-electronics/GRM155R71C104KA88D/702802
+C17,100n,Capacitor_SMD:C_0402_1005Metric,GRM155R71C104KA88D,Murata candidate - verify bias and tolerance,https://www.digikey.com/en/products/detail/murata-electronics/GRM155R71C104KA88D/702802
+C18,100n,Capacitor_SMD:C_0402_1005Metric,GRM155R71C104KA88D,Murata candidate - verify bias and tolerance,https://www.digikey.com/en/products/detail/murata-electronics/GRM155R71C104KA88D/702802
+C19,100n,Capacitor_SMD:C_0402_1005Metric,GRM155R71C104KA88D,Murata candidate - verify bias and tolerance,https://www.digikey.com/en/products/detail/murata-electronics/GRM155R71C104KA88D/702802
+C20,100n,Capacitor_SMD:C_0402_1005Metric,GRM155R71C104KA88D,Murata candidate - verify bias and tolerance,https://www.digikey.com/en/products/detail/murata-electronics/GRM155R71C104KA88D/702802
+C21,100n,Capacitor_SMD:C_0402_1005Metric,GRM155R71C104KA88D,Murata candidate - verify bias and tolerance,https://www.digikey.com/en/products/detail/murata-electronics/GRM155R71C104KA88D/702802
+C22,100n,Capacitor_SMD:C_0402_1005Metric,GRM155R71C104KA88D,Murata candidate - verify bias and tolerance,https://www.digikey.com/en/products/detail/murata-electronics/GRM155R71C104KA88D/702802
+C23,100n,Capacitor_SMD:C_0402_1005Metric,GRM155R71C104KA88D,Murata candidate - verify bias and tolerance,https://www.digikey.com/en/products/detail/murata-electronics/GRM155R71C104KA88D/702802
+C24,100n,Capacitor_SMD:C_0402_1005Metric,GRM155R71C104KA88D,Murata candidate - verify bias and tolerance,https://www.digikey.com/en/products/detail/murata-electronics/GRM155R71C104KA88D/702802
+C25,100n,Capacitor_SMD:C_0402_1005Metric,GRM155R71C104KA88D,Murata candidate - verify bias and tolerance,https://www.digikey.com/en/products/detail/murata-electronics/GRM155R71C104KA88D/702802
+C26,100n,Capacitor_SMD:C_0402_1005Metric,GRM155R71C104KA88D,Murata candidate - verify bias and tolerance,https://www.digikey.com/en/products/detail/murata-electronics/GRM155R71C104KA88D/702802
+C27,100n,Capacitor_SMD:C_0402_1005Metric,GRM155R71C104KA88D,Murata candidate - verify bias and tolerance,https://www.digikey.com/en/products/detail/murata-electronics/GRM155R71C104KA88D/702802
+C28,100n,Capacitor_SMD:C_0402_1005Metric,GRM155R71C104KA88D,Murata candidate - verify bias and tolerance,https://www.digikey.com/en/products/detail/murata-electronics/GRM155R71C104KA88D/702802
+C29,10u,Capacitor_SMD:C_0603_1608Metric,GRM188R61A106KE69D,Murata candidate - verify bias and tolerance,https://www.digikey.com/en/products/detail/murata-electronics/GRM188R61A106KE69D/5027559
+C30,100n,Capacitor_SMD:C_0402_1005Metric,GRM155R71C104KA88D,Murata candidate - verify bias and tolerance,https://www.digikey.com/en/products/detail/murata-electronics/GRM155R71C104KA88D/702802
+C31,10u,Capacitor_SMD:C_0603_1608Metric,GRM188R61A106KE69D,Murata candidate - verify bias and tolerance,https://www.digikey.com/en/products/detail/murata-electronics/GRM188R61A106KE69D/5027559
+C32,1u,Capacitor_SMD:C_0402_1005Metric,GRM155R61A105KE15D,Murata candidate - verify bias and tolerance,https://www.digikey.com/en/products/detail/murata-electronics/GRM155R61A105KE15D/965904
+C33,1u,Capacitor_SMD:C_0402_1005Metric,GRM155R61A105KE15D,Murata candidate - verify bias and tolerance,https://www.digikey.com/en/products/detail/murata-electronics/GRM155R61A105KE15D/965904
+C34,1u,Capacitor_SMD:C_0402_1005Metric,GRM155R61A105KE15D,Murata candidate - verify bias and tolerance,https://www.digikey.com/en/products/detail/murata-electronics/GRM155R61A105KE15D/965904
+C35,1u,Capacitor_SMD:C_0402_1005Metric,GRM155R61A105KE15D,Murata candidate - verify bias and tolerance,https://www.digikey.com/en/products/detail/murata-electronics/GRM155R61A105KE15D/965904
+C36,1u,Capacitor_SMD:C_0402_1005Metric,GRM155R61A105KE15D,Murata candidate - verify bias and tolerance,https://www.digikey.com/en/products/detail/murata-electronics/GRM155R61A105KE15D/965904
+C37,1u,Capacitor_SMD:C_0402_1005Metric,GRM155R61A105KE15D,Murata candidate - verify bias and tolerance,https://www.digikey.com/en/products/detail/murata-electronics/GRM155R61A105KE15D/965904
+C38,10n,Capacitor_SMD:C_0402_1005Metric,GRM155R71H103KA88D,Murata candidate - verify bias and tolerance,https://www.digikey.com/en/products/detail/murata-electronics/GRM155R71H103KA88D/1033252
+C39,1u,Capacitor_SMD:C_0402_1005Metric,GRM155R61A105KE15D,Murata candidate - verify bias and tolerance,https://www.digikey.com/en/products/detail/murata-electronics/GRM155R61A105KE15D/965904
+C40,10n,Capacitor_SMD:C_0402_1005Metric,GRM155R71H103KA88D,Murata candidate - verify bias and tolerance,https://www.digikey.com/en/products/detail/murata-electronics/GRM155R71H103KA88D/1033252
+C41,4u7,Capacitor_SMD:C_0603_1608Metric,GRM188R61A475KE15D,Murata candidate - verify bias and tolerance,https://www.digikey.com/en/products/detail/murata-electronics/GRM188R61A475KE15D/5027562
+C42,100n,Capacitor_SMD:C_0402_1005Metric,GRM155R71C104KA88D,Murata candidate - verify bias and tolerance,https://www.digikey.com/en/products/detail/murata-electronics/GRM155R71C104KA88D/702802
+C43,4u7,Capacitor_SMD:C_0603_1608Metric,GRM188R61A475KE15D,Murata candidate - verify bias and tolerance,https://www.digikey.com/en/products/detail/murata-electronics/GRM188R61A475KE15D/5027562
+C44,10u,Capacitor_SMD:C_0603_1608Metric,GRM188R61A106KE69D,Murata candidate - verify bias and tolerance,https://www.digikey.com/en/products/detail/murata-electronics/GRM188R61A106KE69D/5027559
+C45,10u,Capacitor_SMD:C_0603_1608Metric,GRM188R61A106KE69D,Murata candidate - verify bias and tolerance,https://www.digikey.com/en/products/detail/murata-electronics/GRM188R61A106KE69D/5027559
+C46,1n,Capacitor_SMD:C_0402_1005Metric,GRM155R71H102KA01D,Murata candidate - verify bias and tolerance,https://www.digikey.com/en/products/detail/murata-electronics/GRM155R71H102KA01D/587936
+C47,1u,Capacitor_SMD:C_0402_1005Metric,GRM155R61A105KE15D,Murata candidate - verify bias and tolerance,https://www.digikey.com/en/products/detail/murata-electronics/GRM155R61A105KE15D/965904
+C48,4u7,Capacitor_SMD:C_0603_1608Metric,GRM188R61A475KE15D,Murata candidate - verify bias and tolerance,https://www.digikey.com/en/products/detail/murata-electronics/GRM188R61A475KE15D/5027562
+C49,1u,Capacitor_SMD:C_0402_1005Metric,GRM155R61A105KE15D,Murata candidate - verify bias and tolerance,https://www.digikey.com/en/products/detail/murata-electronics/GRM155R61A105KE15D/965904
+C50,4u7,Capacitor_SMD:C_0603_1608Metric,GRM188R61A475KE15D,Murata candidate - verify bias and tolerance,https://www.digikey.com/en/products/detail/murata-electronics/GRM188R61A475KE15D/5027562
+C51,1u,Capacitor_SMD:C_0402_1005Metric,GRM155R61A105KE15D,Murata candidate - verify bias and tolerance,https://www.digikey.com/en/products/detail/murata-electronics/GRM155R61A105KE15D/965904
+C52,4u7,Capacitor_SMD:C_0603_1608Metric,GRM188R61A475KE15D,Murata candidate - verify bias and tolerance,https://www.digikey.com/en/products/detail/murata-electronics/GRM188R61A475KE15D/5027562
+C53,100n,Capacitor_SMD:C_0402_1005Metric,GRM155R71C104KA88D,Murata candidate - verify bias and tolerance,https://www.digikey.com/en/products/detail/murata-electronics/GRM155R71C104KA88D/702802
+C54,100n,Capacitor_SMD:C_0402_1005Metric,GRM155R71C104KA88D,Murata candidate - verify bias and tolerance,https://www.digikey.com/en/products/detail/murata-electronics/GRM155R71C104KA88D/702802
+C55,100n,Capacitor_SMD:C_0402_1005Metric,GRM155R71C104KA88D,Murata candidate - verify bias and tolerance,https://www.digikey.com/en/products/detail/murata-electronics/GRM155R71C104KA88D/702802
+C56,100n,Capacitor_SMD:C_0402_1005Metric,GRM155R71C104KA88D,Murata candidate - verify bias and tolerance,https://www.digikey.com/en/products/detail/murata-electronics/GRM155R71C104KA88D/702802
+C57,100n,Capacitor_SMD:C_0402_1005Metric,GRM155R71C104KA88D,Murata candidate - verify bias and tolerance,https://www.digikey.com/en/products/detail/murata-electronics/GRM155R71C104KA88D/702802
+C58,100n,Capacitor_SMD:C_0402_1005Metric,GRM155R71C104KA88D,Murata candidate - verify bias and tolerance,https://www.digikey.com/en/products/detail/murata-electronics/GRM155R71C104KA88D/702802
+C59,100n,Capacitor_SMD:C_0402_1005Metric,GRM155R71C104KA88D,Murata candidate - verify bias and tolerance,https://www.digikey.com/en/products/detail/murata-electronics/GRM155R71C104KA88D/702802
+TP1,BOOT,TestPoint:TestPoint_Pad_D1.0mm,PCB feature,No component,
+TP2,CHIP_PU,TestPoint:TestPoint_Pad_D1.0mm,PCB feature,No component,
+TP3,GND,TestPoint:TestPoint_Pad_D1.0mm,PCB feature,No component,
+TP4,TRIG,TestPoint:TestPoint_Pad_D1.0mm,PCB feature,No component,
+TP5,FRAME,TestPoint:TestPoint_Pad_D1.0mm,PCB feature,No component,
+TP6,STR37,TestPoint:TestPoint_Pad_D1.0mm,PCB feature,No component,
+TP7,STR38,TestPoint:TestPoint_Pad_D1.0mm,PCB feature,No component,
+H1,M4,MountingHole:MountingHole_4.3mm_M4,PCB feature,No component,
+H2,M4,MountingHole:MountingHole_4.3mm_M4,PCB feature,No component,
+H3,M4,MountingHole:MountingHole_4.3mm_M4,PCB feature,No component,
+H4,M4,MountingHole:MountingHole_4.3mm_M4,PCB feature,No component,

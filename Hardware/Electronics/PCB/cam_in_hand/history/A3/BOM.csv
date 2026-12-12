@@ -1,0 +1,28 @@
+References,Qty,Value,Manufacturer,MPN,Footprint,Selection notes,Source
+J101 J201,2,CAM0 / CAM1,Molex,2005280150,ArmothyVision:Molex_200528-0150,15 way bottom contact. Confirm small quantity availability and latch,https://www.digikey.com/en/products/detail/molex/2005280150/13538865
+J102 J202,2,DF37NC-30DS-0.4V(51),Hirose,DF37NC-30DS-0.4V(51),ArmothyVision:DF37NC-30DS-0.4V,30 way 0.4 mm. Verify mating and stencil,https://www.digikey.com/en/products/detail/hirose-electric-co-ltd/DF37NC-30DS-0-4V-51/2230656
+J30,1,THERMAL,Samtec,TSW-104-07-G-S,Connector_PinHeader_2.54mm:PinHeader_1x04_P2.54mm_Vertical,Vertical 2.54 mm,https://www.digikey.com/en/products/detail/samtec-inc/TSW-104-07-G-S/1101323
+U30,1,MLX90640ESF-BAB-000-TU,Melexis,MLX90640ESF-BAB-000-TU,ArmothyVision:Melexis_TO-39-4_MLX90640_BAB,55 x 35 deg 32x24 TO39. Indicative USD 40.90,https://www.digikey.com/en/products/detail/melexis-technologies-nv/MLX90640ESF-BAB-000-TU/8638464
+U101 U201,2,AP7331-18WG-7,Diodes Inc,AP7331-18WG-7,Package_TO_SOT_SMD:SOT-23-5,1.8 V,https://www.digikey.com/en/products/detail/diodes-incorporated/AP7331-18WG-7/2182601
+U102 U202,2,AP7331-28WG-7,Diodes Inc,AP7331-28WG-7,Package_TO_SOT_SMD:SOT-23-5,2.8 V,https://www.digikey.com/en/products/detail/diodes-incorporated/AP7331-28WG-7/2182599
+U103 U203,2,AP3429KTTR-G1,Diodes Inc,AP3429KTTR-G1,Package_TO_SOT_SMD:TSOT-23-5,1.1 V buck,https://www.digikey.com/en/products/detail/diodes-incorporated/AP3429KTTR-G1/5359835
+Q101 Q201,2,DMG1024UV-7,Diodes Inc,DMG1024UV-7,Package_TO_SOT_SMD:SOT-563,Dual NMOS. LCSC C2759893,https://www.lcsc.com/product-detail/C2759893.html
+Y101 Y201,2,ECS-2520MV-240-BN-TR,ECS,ECS-2520MV-240-BN-TR,ArmothyVision:ECS-2520MV,24 MHz CMOS,https://www.digikey.com/en/products/detail/ecs-inc/ECS-2520MV-240-BN-TR/8593606
+L101 L201,2,2u2 1.3A,Vishay,IHHP1008AZER2R2M01,Inductor_SMD:L_1008_2520Metric,2.2 uH. Check saturation under peak load,https://www.digikey.com/en/products/detail/vishay-dale/IHHP1008AZER2R2M01/5592241
+FB101 FB102 FB201 FB202,4,600R@100MHz,Murata,BLM18AG601SH1D,Inductor_SMD:L_0603_1608Metric,Check current and DCR under peak load,https://www.digikey.com/en/products/detail/murata-electronics/BLM18AG601SH1D/2587987
+C101 C102 C103 C104 C105 C106 C109 C111 C112 C113 C201 C202 C203 C204 C205 C206 C209 C211 C212 C213,20,1u,Samsung,CL05A105KP5NNNC,Capacitor_SMD:C_0402_1005Metric,10 V X5R,https://www.digikey.com/en/products/detail/samsung-electro-mechanics/CL05A105KP5NNNC/3886734
+C114 C214 C42,3,100n,Samsung,CL05B104KO5NNNC,Capacitor_SMD:C_0402_1005Metric,16 V X7R,https://www.digikey.com/en/products/detail/samsung-electro-mechanics/CL05B104KO5NNNC/3889087
+C30,1,100n,Samsung,CL10B104KB8NNNC,Capacitor_SMD:C_0603_1608Metric,100 nF X7R,https://www.digikey.com/en/products/detail/samsung-electro-mechanics/CL10B104KB8NNNC/3886658
+C31,1,10u,Samsung,CL21A106KPFNNNE,Capacitor_SMD:C_0805_2012Metric,16 V X5R,https://www.digikey.com/en/products/detail/samsung-electro-mechanics/CL21A106KPFNNNE/3886710
+C108 C208,2,22u,Samsung,CL21A226MQCLRNC,Capacitor_SMD:C_0805_2012Metric,6.3 V X5R,https://www.digikey.com/en/products/detail/samsung-electro-mechanics/CL21A226MQCLRNC/3888071
+C107 C207,2,47u,Samsung,CL21A476MQYNNNE,Capacitor_SMD:C_0805_2012Metric,6.3 V X5R,https://www.digikey.com/en/products/detail/samsung-electro-mechanics/CL21A476MQYNNNE/3887510
+R103 R203,2,22,Yageo,RC0402FR-0722RL,Resistor_SMD:R_0402_1005Metric,1%,https://www.digikey.com/en/products/detail/yageo/RC0402FR-0722RL/729509
+R101 R102 R106 R201 R202 R206,6,2k2,Yageo,RC0402FR-072K2L,Resistor_SMD:R_0402_1005Metric,1%,https://www.digikey.com/en/products/detail/yageo/RC0402FR-072K2L/726553
+R107 R207,2,10k,Yageo,RC0402FR-0710KL,Resistor_SMD:R_0402_1005Metric,1%,https://www.digikey.com/en/products/detail/yageo/RC0402FR-0710KL/726523
+R104 R204,2,200k,Yageo,RC0402FR-07200KL,Resistor_SMD:R_0402_1005Metric,1%,https://www.digikey.com/en/products/detail/yageo/RC0402FR-07200KL/729505
+R105 R205,2,240k,Yageo,RC0402FR-07240KL,Resistor_SMD:R_0402_1005Metric,1%,https://www.digikey.com/en/products/detail/yageo/RC0402FR-07240KL/729516
+J40,1,IR_READY,Samtec,TSW-102-07-G-S,Connector_PinHeader_2.54mm:PinHeader_1x02_P2.54mm_Vertical,1 ready 2 ground,https://www.digikey.com/en/products/detail/samtec-inc/TSW-102-07-G-S/1101325
+U40,1,VL53L5CXV0GC/1,STMicroelectronics,VL53L5CXV0GC/1,ArmothyVision:VL53L5CXV0GC-1,940 nm multizone with liner. Remove liner per ST,https://www.digikey.com/en/products/detail/stmicroelectronics/VL53L5CXV0GC-1/14552424
+R41 R42 R43 R44,4,47k,Yageo,RC0402FR-0747KL,Resistor_SMD:R_0402_1005Metric,1%,https://www.digikey.com/en/products/result?keywords=RC0402FR-0747KL
+C41,1,4u7,Samsung,CL10A475KP8NNNC,Capacitor_SMD:C_0603_1608Metric,10 V X5R,https://www.digikey.com/en/products/detail/samsung-electro-mechanics/CL10A475KP8NNNC/3886702
+Mate-J102 Mate-J202,2,IMX708 standard IR cut,Raspberry Pi,SC0893,SA31VA30P lens flex,Indicative USD 15 each. Install after reflow,https://www.pishop.ca/product/raspberry-pi-camera-3-sensor-assembly-sa31va30p-std-76-visible/

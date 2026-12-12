@@ -1,0 +1,27 @@
+<svg xmlns="http://www.w3.org/2000/svg" width="1120" height="638" viewBox="0 0 1120 638">
+<rect width="1120" height="638" fill="#101b27"/>
+<g font-family="Helvetica, sans-serif" fill="#eef5fc">
+<text x="42" y="50" font-size="28" font-weight="bold">Armothy   /   A4 optical placement study</text>
+<text x="42" y="83" font-size="18" fill="#b6ccdb">Front view   •   All dimensions in mm   •   Proposed ESP wrist revision</text>
+<g transform="translate(42 142) scale(9.6)">
+<rect width="72" height="36" fill="#15504d" stroke="#83ada7" stroke-width=".12"/>
+<circle cx="4.3" cy="5" r="2.15" fill="#101b27"/><circle cx="4.3" cy="31" r="2.15" fill="#101b27"/><circle cx="67.7" cy="5" r="2.15" fill="#101b27"/><circle cx="67.7" cy="31" r="2.15" fill="#101b27"/>
+<g stroke="#cadce8" stroke-width=".09" fill="none"><path d="M15 0V-2H57V0 M36 -2V0"/><path d="M36 0V28 M6 12.3H66" stroke-dasharray=".56 .32"/></g>
+<g text-anchor="middle" font-size="1.6"><text x="36" y="-2.7">42.0 baseline</text>
+<g transform="translate(15 12.3)"><rect x="-5" y="5.4" width="10" height="5.2" fill="#333e49"/><rect x="-4" y="3" width="8" height="14.4" rx=".6" fill="#c88741"/><path d="M-4 15.85H4" stroke="#f9c279" stroke-width=".22"/><circle r="5" fill="#0e1826" stroke="#a9d7f7" stroke-width=".12"/><circle r="2.9" fill="#264c68"/><path d="M-1 0H1 M0 -1V1" stroke="#dfecf3" stroke-width=".11"/><text y="-6.4">Left • 15, 12.3</text></g><g transform="translate(57 12.3)"><rect x="-5" y="5.4" width="10" height="5.2" fill="#333e49"/><rect x="-4" y="3" width="8" height="14.4" rx=".6" fill="#c88741"/><path d="M-4 15.85H4" stroke="#f9c279" stroke-width=".22"/><circle r="5" fill="#0e1826" stroke="#a9d7f7" stroke-width=".12"/><circle r="2.9" fill="#264c68"/><path d="M-1 0H1 M0 -1V1" stroke="#dfecf3" stroke-width=".11"/><text y="-6.4">Right • 57, 12.3</text></g>
+<rect x="34.385" y="1.7" width="3.03" height="6.4" fill="#08141a"/><circle cx="36" cy="6.6" r=".32" fill="#8be0f7"/><rect x="35.6" y="2.24" width=".8" height=".72" fill="#ffb365"/><path d="M33.8 2.6H35 M33.8 6.6H35" stroke="#ffffff" stroke-width=".1"/><text x="33.4" y="3.1" text-anchor="end">TX 2.6</text><text x="33.4" y="7.1" text-anchor="end">RX 6.6</text>
+<circle cx="36" cy="18" r="4.65" fill="#432c25" stroke="#ffb365" stroke-width=".16"/><circle cx="36" cy="18" r="2.65" fill="#bd612d"/><text x="36" y="25">Heat • 36, 18</text>
+<path d="M38 6.6H43V18H41 M42 12.3H44" stroke="#d5e8d8" stroke-width=".12" fill="none"/><text x="45.5" y="10">5.7</text><text x="45.5" y="16">5.7</text>
+<rect x="41" y="22" width="10" height="10" stroke-dasharray=".6 .3" stroke="#aec8d7" stroke-width=".11" fill="none"/><text x="46" y="27">P4X</text><text x="46" y="29">rear</text>
+<rect x="32.5" y="31.025" width="7" height="4.95" fill="#eee3cd"/><text x="36" y="34" fill="#102b36">USB</text></g></g>
+<g transform="translate(925 314)" text-anchor="middle">
+<text y="-184" font-size="19">200 mm working plane</text>
+<rect x="-145.75" y="-80.3" width="291.5" height="176.6" fill="#482d26" stroke="#ffb365" stroke-width="2"/>
+<rect x="-116" y="-124" width="232" height="232" stroke="#70f1b0" stroke-width="2" fill="none" stroke-dasharray="6 5"/>
+<text y="-138" fill="#70f1b0" font-size="17">IR receiver   166 × 166</text>
+<text y="-45" font-size="17" fill="#ffbf81">Thermal   208 × 126</text>
+<path d="M-10 0H10 M0 -10V10" stroke="white"/><text y="34" font-size="16">Stereo midpoint</text>
+<text y="140" font-size="18" font-weight="bold">Joint field   166 × 126</text>
+<text y="164" font-size="15">Assumes full camera coverage</text></g>
+<path d="M42 523H1078" stroke="#506378"/><text x="42" y="560" font-size="18">Moving the camera row up 5.7 mm halves the largest vertical offset between stereo and either sensing channel.</text>
+<text x="42" y="595" fill="#b6ccdb" font-size="16">Clearance study only. Coplanar pinhole projection. Confirm the lens, folded flex, electrical interfaces and unobstructed view on hardware.</text></g></svg>
