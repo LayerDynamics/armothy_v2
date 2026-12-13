@@ -5,6 +5,7 @@ interface Arm3DViewportProps {
   j1Deg: number;
   j2Deg: number;
   joints6DofDeg?: number[];
+  joints7DofDeg?: number[];
   gripperMm?: number;
   targetJ1Deg?: number;
   targetJ2Deg?: number;
@@ -12,19 +13,19 @@ interface Arm3DViewportProps {
   fk: { x: number; y: number; z: number };
 }
 
-function UrCoaxial6DofAssembly({
+function UrCoaxial7DofAssembly({
   qRad,
   gripperMm = 40,
   ghost = false,
   faultHold = false,
 }: {
-  qRad: [number, number, number, number, number, number];
+  qRad: [number, number, number, number, number, number, number];
   gripperMm?: number;
   ghost?: boolean;
   faultHold?: boolean;
 }) {
   // World mapping: CAD +Z (up) -> Three +Y (up), CAD +X -> Three +X, CAD +Y -> Three -Z.
-  // Distal J3 face at 0.180 m from J2 axis; J3->J4 forearm also 0.180 m.
+  // J2->J3 = 0.0825 m, J3->J4 = 0.0825 m (0.165 m total upper arm w/ coaxial J3 roll); J4->J5 forearm = 0.135 m.
   const opacity = ghost ? 0.25 : 1.0;
   const drumColor = ghost ? "#38bdf8" : "#1e2126";
   const yellowColor = ghost ? "#fbbf24" : faultHold ? "#ef4444" : "#eab816";
@@ -74,8 +75,8 @@ function UrCoaxial6DofAssembly({
           <meshStandardMaterial color={yellowColor} transparent={ghost} opacity={opacity} roughness={0.45} />
         </mesh>
 
-        {/* J2 Shoulder Pitch (16:1, Z = 0.216 m above workbench) */}
-        <group position={[0, 0.068, 0]} rotation={[0, 0, -qRad[1]]}>
+        {/* J2 Shoulder Pitch (36:1, Z = 0.216 m above workbench) */}
+        <group position={[0, 0.068, -0.04]} rotation={[0, 0, -qRad[1]]}>
           <mesh position={[0, 0, -0.0585]} rotation={[Math.PI / 2, 0, 0]} castShadow={!ghost}>
             <cylinderGeometry args={[0.045, 0.045, 0.057, 32]} />
             <meshStandardMaterial color={drumColor} transparent={ghost} opacity={opacity} roughness={0.55} />
@@ -84,95 +85,106 @@ function UrCoaxial6DofAssembly({
             <cylinderGeometry args={[0.045, 0.045, 0.006, 32]} />
             <meshStandardMaterial color={yellowColor} transparent={ghost} opacity={opacity} roughness={0.45} />
           </mesh>
-          {/* Matte-Yellow Upper Arm Tube: 0.180 m to J3 */}
-          <mesh position={[0, 0.09, -0.0585]} castShadow={!ghost}>
-            <cylinderGeometry args={[0.027, 0.027, 0.095, 28]} />
-            <meshStandardMaterial color={yellowColor} transparent={ghost} opacity={opacity} roughness={0.45} />
-          </mesh>
-          {/* J3 Stationary Drum (Dia 78 mm) at y = 0.18 */}
-          <mesh position={[0, 0.18, -0.0525]} rotation={[Math.PI / 2, 0, 0]} castShadow={!ghost}>
-            <cylinderGeometry args={[0.039, 0.039, 0.071, 28]} />
+          {/* J3 Upper-Arm Roll (4:1, Dia 72 mm coaxial cartridge + yellow accent ring, J2->J3 = 0.0825 m) */}
+          <mesh position={[0, 0.052, -0.0585]} castShadow={!ghost}>
+            <cylinderGeometry args={[0.036, 0.036, 0.056, 28]} />
             <meshStandardMaterial color={drumColor} transparent={ghost} opacity={opacity} roughness={0.55} />
           </mesh>
-          <mesh position={[0, 0.18, -0.091]} rotation={[Math.PI / 2, 0, 0]}>
-            <cylinderGeometry args={[0.039, 0.039, 0.006, 28]} />
+          <mesh position={[0, 0.0825, -0.0585]}>
+            <cylinderGeometry args={[0.0364, 0.0364, 0.004, 28]} />
             <meshStandardMaterial color={yellowColor} transparent={ghost} opacity={opacity} roughness={0.45} />
           </mesh>
 
-          {/* J3 Elbow Pitch (12:1) */}
-          <group position={[0, 0.18, 0]} rotation={[0, 0, -qRad[2]]}>
-            <mesh position={[0, 0, 0.0065]} rotation={[Math.PI / 2, 0, 0]} castShadow={!ghost}>
-              <cylinderGeometry args={[0.039, 0.039, 0.043, 28]} />
+          <group position={[0, 0.0825, 0.0313]} rotation={[0, qRad[2], 0]}>
+            <mesh position={[0, 0.025, -0.0898]} castShadow={!ghost}>
+              <cylinderGeometry args={[0.036, 0.036, 0.032, 28]} />
               <meshStandardMaterial color={drumColor} transparent={ghost} opacity={opacity} roughness={0.55} />
             </mesh>
-            <mesh position={[0, 0, 0.031]} rotation={[Math.PI / 2, 0, 0]}>
+            {/* J4 Stationary Drum (Dia 78 mm) at y = 0.0825 above J3 */}
+            <mesh position={[0, 0.0825, -0.0838]} rotation={[Math.PI / 2, 0, 0]} castShadow={!ghost}>
+              <cylinderGeometry args={[0.039, 0.039, 0.071, 28]} />
+              <meshStandardMaterial color={drumColor} transparent={ghost} opacity={opacity} roughness={0.55} />
+            </mesh>
+            <mesh position={[0, 0.0825, -0.1223]} rotation={[Math.PI / 2, 0, 0]}>
               <cylinderGeometry args={[0.039, 0.039, 0.006, 28]} />
               <meshStandardMaterial color={yellowColor} transparent={ghost} opacity={opacity} roughness={0.45} />
             </mesh>
-            {/* Matte-Yellow Forearm Tube: 0.180 m to J4 */}
-            <mesh position={[0, 0.09, 0.0058]} castShadow={!ghost}>
-              <cylinderGeometry args={[0.02, 0.02, 0.098, 24]} />
-              <meshStandardMaterial color={yellowColor} transparent={ghost} opacity={opacity} roughness={0.45} />
-            </mesh>
-            {/* J4 Stationary Drum (Dia 68 mm) */}
-            <mesh position={[0, 0.18, 0.009]} rotation={[Math.PI / 2, 0, 0]} castShadow={!ghost}>
-              <cylinderGeometry args={[0.034, 0.034, 0.058, 24]} />
-              <meshStandardMaterial color={drumColor} transparent={ghost} opacity={opacity} roughness={0.55} />
-            </mesh>
-            <mesh position={[0, 0.18, 0.041]} rotation={[Math.PI / 2, 0, 0]}>
-              <cylinderGeometry args={[0.034, 0.034, 0.006, 24]} />
-              <meshStandardMaterial color={yellowColor} transparent={ghost} opacity={opacity} roughness={0.45} />
-            </mesh>
 
-            {/* J4 Wrist 1 Pitch (4:1) */}
-            <group position={[0, 0.18, 0]} rotation={[0, 0, -qRad[3]]}>
-              <mesh position={[0, 0, -0.045]} rotation={[Math.PI / 2, 0, 0]} castShadow={!ghost}>
-                <cylinderGeometry args={[0.034, 0.034, 0.046, 24]} />
+            {/* J4 Elbow Pitch (24:1) */}
+            <group position={[0, 0.0825, 0]} rotation={[0, 0, -qRad[3]]}>
+              <mesh position={[0, 0, 0.0065]} rotation={[Math.PI / 2, 0, 0]} castShadow={!ghost}>
+                <cylinderGeometry args={[0.039, 0.039, 0.043, 28]} />
                 <meshStandardMaterial color={drumColor} transparent={ghost} opacity={opacity} roughness={0.55} />
               </mesh>
-              <mesh position={[0, 0, -0.071]} rotation={[Math.PI / 2, 0, 0]}>
+              <mesh position={[0, 0, 0.031]} rotation={[Math.PI / 2, 0, 0]}>
+                <cylinderGeometry args={[0.039, 0.039, 0.006, 28]} />
+                <meshStandardMaterial color={yellowColor} transparent={ghost} opacity={opacity} roughness={0.45} />
+              </mesh>
+              {/* Matte-Yellow Forearm Tube: 0.135 m to J5 */}
+              <mesh position={[0, 0.0675, 0.0058]} castShadow={!ghost}>
+                <cylinderGeometry args={[0.02, 0.02, 0.058, 24]} />
+                <meshStandardMaterial color={yellowColor} transparent={ghost} opacity={opacity} roughness={0.45} />
+              </mesh>
+              {/* J5 Stationary Drum (tapered Dia 68 mm) */}
+              <mesh position={[0, 0.135, -0.0133]} rotation={[Math.PI / 2, 0, 0]} castShadow={!ghost}>
+                <cylinderGeometry args={[0.034, 0.034, 0.058, 24]} />
+                <meshStandardMaterial color={drumColor} transparent={ghost} opacity={opacity} roughness={0.55} />
+              </mesh>
+              <mesh position={[0, 0.135, -0.0454]} rotation={[Math.PI / 2, 0, 0]}>
                 <cylinderGeometry args={[0.034, 0.034, 0.006, 24]} />
                 <meshStandardMaterial color={yellowColor} transparent={ghost} opacity={opacity} roughness={0.45} />
               </mesh>
-              <mesh position={[0, 0.087, -0.045]} castShadow={!ghost}>
-                <cylinderGeometry args={[0.033, 0.033, 0.068, 24]} />
-                <meshStandardMaterial color={drumColor} transparent={ghost} opacity={opacity} roughness={0.55} />
-              </mesh>
 
-              {/* J5 Wrist 2 Yaw (4:1) */}
-              <group position={[0, 0.121, -0.045]} rotation={[0, qRad[4], 0]}>
-                <mesh position={[0, 0.018, 0]} castShadow={!ghost}>
-                  <cylinderGeometry args={[0.033, 0.033, 0.036, 24]} />
+              {/* J5 Wrist 1 Pitch (4:1) */}
+              <group position={[0, 0.135, 0.0364]} rotation={[0, Math.PI, -qRad[4]]}>
+                <mesh position={[0, 0, -0.045]} rotation={[Math.PI / 2, 0, 0]} castShadow={!ghost}>
+                  <cylinderGeometry args={[0.034, 0.034, 0.046, 24]} />
                   <meshStandardMaterial color={drumColor} transparent={ghost} opacity={opacity} roughness={0.55} />
                 </mesh>
-                <mesh position={[0, 0.065, 0.003]} rotation={[Math.PI / 2, 0, 0]} castShadow={!ghost}>
-                  <cylinderGeometry args={[0.032, 0.032, 0.088, 24]} />
-                  <meshStandardMaterial color={drumColor} transparent={ghost} opacity={opacity} roughness={0.55} />
-                </mesh>
-                <mesh position={[0, 0.065, -0.044]} rotation={[Math.PI / 2, 0, 0]}>
-                  <cylinderGeometry args={[0.032, 0.032, 0.006, 24]} />
+                <mesh position={[0, 0, -0.071]} rotation={[Math.PI / 2, 0, 0]}>
+                  <cylinderGeometry args={[0.034, 0.034, 0.006, 24]} />
                   <meshStandardMaterial color={yellowColor} transparent={ghost} opacity={opacity} roughness={0.45} />
                 </mesh>
+                <mesh position={[0, 0.087, -0.045]} castShadow={!ghost}>
+                  <cylinderGeometry args={[0.033, 0.033, 0.068, 24]} />
+                  <meshStandardMaterial color={drumColor} transparent={ghost} opacity={opacity} roughness={0.55} />
+                </mesh>
 
-                {/* J6 Tool Roll (1:1 GT2) + Parallel Jaw Gripper */}
-                <group position={[0, 0.065, 0.05]} rotation={[0, 0, qRad[5]]}>
-                  <mesh position={[0, 0, 0.0035]} rotation={[Math.PI / 2, 0, 0]}>
-                    <cylinderGeometry args={[0.032, 0.032, 0.007, 24]} />
-                    <meshStandardMaterial color={yellowColor} transparent={ghost} opacity={opacity} roughness={0.45} />
-                  </mesh>
-                  <mesh position={[0, 0, 0.0245]} rotation={[Math.PI / 2, 0, 0]} castShadow={!ghost}>
-                    <cylinderGeometry args={[0.032, 0.032, 0.035, 24]} />
+                {/* J6 Wrist 2 Yaw (4:1, tapered Dia 66 mm) */}
+                <group position={[0, 0.143, -0.0173]} rotation={[0, qRad[5], 0]}>
+                  <mesh position={[0, 0.018, 0]} castShadow={!ghost}>
+                    <cylinderGeometry args={[0.033, 0.033, 0.036, 24]} />
                     <meshStandardMaterial color={drumColor} transparent={ghost} opacity={opacity} roughness={0.55} />
                   </mesh>
-                  {/* Parallel Grooved Matte-Yellow Jaws */}
-                  <mesh position={[-jawOffset, 0, 0.068]} castShadow={!ghost}>
-                    <boxGeometry args={[0.007, 0.016, 0.048]} />
-                    <meshStandardMaterial color={yellowColor} transparent={ghost} opacity={opacity} roughness={0.4} />
+                  <mesh position={[0, 0.065, 0.003]} rotation={[Math.PI / 2, 0, 0]} castShadow={!ghost}>
+                    <cylinderGeometry args={[0.032, 0.032, 0.088, 24]} />
+                    <meshStandardMaterial color={drumColor} transparent={ghost} opacity={opacity} roughness={0.55} />
                   </mesh>
-                  <mesh position={[jawOffset, 0, 0.068]} castShadow={!ghost}>
-                    <boxGeometry args={[0.007, 0.016, 0.048]} />
-                    <meshStandardMaterial color={yellowColor} transparent={ghost} opacity={opacity} roughness={0.4} />
+                  <mesh position={[0, 0.065, -0.044]} rotation={[Math.PI / 2, 0, 0]}>
+                    <cylinderGeometry args={[0.032, 0.032, 0.006, 24]} />
+                    <meshStandardMaterial color={yellowColor} transparent={ghost} opacity={opacity} roughness={0.45} />
                   </mesh>
+
+                  {/* J7 Tool Roll (1:1 GT2) + Parallel Jaw Gripper */}
+                  <group position={[0, 0.043, 0.0295]} rotation={[0, 0, qRad[6]]}>
+                    <mesh position={[0, 0, 0.0035]} rotation={[Math.PI / 2, 0, 0]}>
+                      <cylinderGeometry args={[0.032, 0.032, 0.007, 24]} />
+                      <meshStandardMaterial color={yellowColor} transparent={ghost} opacity={opacity} roughness={0.45} />
+                    </mesh>
+                    <mesh position={[0, 0, 0.0245]} rotation={[Math.PI / 2, 0, 0]} castShadow={!ghost}>
+                      <cylinderGeometry args={[0.032, 0.032, 0.035, 24]} />
+                      <meshStandardMaterial color={drumColor} transparent={ghost} opacity={opacity} roughness={0.55} />
+                    </mesh>
+                    {/* Parallel Grooved Matte-Yellow Jaws */}
+                    <mesh position={[-jawOffset, 0, 0.068]} castShadow={!ghost}>
+                      <boxGeometry args={[0.007, 0.016, 0.048]} />
+                      <meshStandardMaterial color={yellowColor} transparent={ghost} opacity={opacity} roughness={0.4} />
+                    </mesh>
+                    <mesh position={[jawOffset, 0, 0.068]} castShadow={!ghost}>
+                      <boxGeometry args={[0.007, 0.016, 0.048]} />
+                      <meshStandardMaterial color={yellowColor} transparent={ghost} opacity={opacity} roughness={0.4} />
+                    </mesh>
+                  </group>
                 </group>
               </group>
             </group>
@@ -187,16 +199,20 @@ export function Arm3DViewport({
   j1Deg,
   j2Deg,
   joints6DofDeg,
+  joints7DofDeg,
   gripperMm = 40,
   targetJ1Deg,
   targetJ2Deg,
   faultHold = false,
   fk,
 }: Arm3DViewportProps) {
-  const degs = joints6DofDeg && joints6DofDeg.length === 6
-    ? joints6DofDeg
-    : [j1Deg, j2Deg, 0, 0, 0, 0];
-  const qRad = degs.map((d) => (d * Math.PI) / 180) as [number, number, number, number, number, number];
+  const srcDegs = joints7DofDeg && joints7DofDeg.length === 7
+    ? joints7DofDeg
+    : joints6DofDeg && joints6DofDeg.length === 7
+      ? joints6DofDeg
+      : [j1Deg, j2Deg, 0, 0, 0, 0, 0];
+  const degs = srcDegs;
+  const qRad = degs.map((d) => (d * Math.PI) / 180) as [number, number, number, number, number, number, number];
   const showGhost =
     targetJ1Deg !== undefined &&
     targetJ2Deg !== undefined &&
@@ -222,9 +238,9 @@ export function Arm3DViewport({
           position={[0, 0, 0]}
         />
 
-        <UrCoaxial6DofAssembly qRad={qRad} gripperMm={gripperMm} faultHold={faultHold} />
+        <UrCoaxial7DofAssembly qRad={qRad} gripperMm={gripperMm} faultHold={faultHold} />
         {showGhost && (
-          <UrCoaxial6DofAssembly
+          <UrCoaxial7DofAssembly
             qRad={[
               (targetJ1Deg! * Math.PI) / 180,
               (targetJ2Deg! * Math.PI) / 180,
@@ -232,6 +248,7 @@ export function Arm3DViewport({
               qRad[3],
               qRad[4],
               qRad[5],
+              qRad[6],
             ]}
             gripperMm={gripperMm}
             ghost
@@ -243,7 +260,7 @@ export function Arm3DViewport({
 
       <div className="pointer-events-none absolute left-3 top-3 rounded-md border border-border/70 bg-background/80 px-3 py-2 font-mono text-xs backdrop-blur">
         <div className="text-[10px] uppercase tracking-wider text-muted-foreground">
-          UR Coaxial 6-DOF + Gripper
+          UR Coaxial 7-DOF + Gripper
         </div>
         <div className="mt-0.5 flex gap-3 text-foreground">
           <span>X {fk.x.toFixed(3)}m</span>

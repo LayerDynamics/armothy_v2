@@ -15,36 +15,54 @@
  */
 
 #include <Arduino.h>
+#include "soc/gpio_struct.h"
+#include "esp_timer.h"
 #include "armothy_core.hpp"
 
 #ifndef ARMOTHY_BAUD
 #define ARMOTHY_BAUD 460800
 #endif
 
-// 10 kHz hardware timer tick (100 us period) decouples STEP pulses from UART.
-static constexpr uint32_t STEP_TIMER_HZ = 10000;
+// Four 25 us edge phases per 10 kHz motion update.
+static constexpr uint32_t STEP_TIMER_HZ = 40000;
 static constexpr uint32_t STEP_TIMER_PERIOD_US = 1000000 / STEP_TIMER_HZ;
 
 using namespace armothy;
 
 static portMUX_TYPE g_core_mux = portMUX_INITIALIZER_UNLOCKED;
 static hw_timer_t *g_step_timer = nullptr;
+static uint32_t pending_steps = 0;
+static uint32_t high_steps = 0;
+static uint32_t pending_steps_high = 0;
+static uint32_t high_steps_high = 0;
 
 struct Esp32Hal {
     void IRAM_ATTR write_enables(bool gravity_en, bool other_en) {
-        digitalWrite(PIN_EN_GRAVITY, gravity_en ? LOW : HIGH);
-        digitalWrite(PIN_EN_OTHER,   other_en   ? LOW : HIGH);
+        const uint32_t enabled = (gravity_en ? 1U << PIN_EN_GRAVITY : 0U) |
+                                 (other_en ? 1U << PIN_EN_OTHER : 0U);
+        const uint32_t all = (1U << PIN_EN_GRAVITY) | (1U << PIN_EN_OTHER);
+        GPIO.out_w1ts = all & ~enabled;
+        GPIO.out_w1tc = enabled;
     }
 
     void IRAM_ATTR pulse_step(uint8_t axis, bool forward) {
-        digitalWrite(AXES[axis].dir_pin, forward ? HIGH : LOW);
-        digitalWrite(AXES[axis].step_pin, HIGH);
-        delayMicroseconds(2);  // A4988 minimum STEP high pulse >= 1 us
-        digitalWrite(AXES[axis].step_pin, LOW);
+        const uint8_t dir_pin = AXES[axis].dir_pin;
+        const uint32_t mask = 1U << (dir_pin & 31);
+        if (dir_pin < 32) {
+            if (forward) GPIO.out_w1ts = mask;
+            else GPIO.out_w1tc = mask;
+        } else {
+            if (forward) GPIO.out1_w1ts.val = mask;
+            else GPIO.out1_w1tc.val = mask;
+        }
+        const uint8_t pin = AXES[axis].step_pin;
+        if (pin < 32) pending_steps |= 1U << pin;
+        else pending_steps_high |= 1U << (pin - 32);
+        // The next 25 us timer phase raises STEP after DIR has settled.
     }
 
     bool IRAM_ATTR read_home_switch(uint8_t axis) {
-        return AXES[axis].has_home_switch && (digitalRead(AXES[axis].home_pin) == LOW);
+        return AXES[axis].has_home_switch && ((GPIO.in >> AXES[axis].home_pin) & 1U) == 0;
     }
 
     // Physical 24BYJ-48 ULN2003 coils are owned by Raspberry Pi 5 GPIO (pi5_gpio.py).
@@ -71,24 +89,45 @@ static Esp32Hal hal;
 static ArmothyCore<Esp32Hal> core(hal);
 static char rx_buf[192];
 static size_t rx_len = 0;
+static bool discard_until_newline = false;
 
 void IRAM_ATTR isrJ1() {
-    core.on_encoder_pins(0, digitalRead(PIN_J1_ENC_A), digitalRead(PIN_J1_ENC_B), micros());
+    const uint32_t pins = GPIO.in1.val;
+    core.on_encoder_pins(0, (pins >> 2) & 1U, (pins >> 3) & 1U, static_cast<uint32_t>(esp_timer_get_time()));
 }
 
 void IRAM_ATTR isrJ2() {
-    core.on_encoder_pins(1, digitalRead(PIN_J2_ENC_A), digitalRead(PIN_J2_ENC_B), micros());
+    const uint32_t pins = GPIO.in1.val;
+    core.on_encoder_pins(1, (pins >> 4) & 1U, (pins >> 7) & 1U, static_cast<uint32_t>(esp_timer_get_time()));
 }
 
 void IRAM_ATTR onStepTimer() {
-    core.step_tick(micros(), millis());
+    portENTER_CRITICAL_ISR(&g_core_mux);
+    GPIO.out_w1tc = high_steps;
+    GPIO.out1_w1tc.val = high_steps_high;
+    GPIO.out_w1ts = pending_steps;
+    GPIO.out1_w1ts.val = pending_steps_high;
+    high_steps_high = pending_steps_high;
+    pending_steps_high = 0;
+    high_steps = pending_steps;
+    pending_steps = 0;
+    portEXIT_CRITICAL_ISR(&g_core_mux);
+    static uint8_t motion_phase = 0;
+    if (++motion_phase == 4) {
+        motion_phase = 0;
+        const uint64_t now_us = esp_timer_get_time();
+        core.step_tick(static_cast<uint32_t>(now_us), static_cast<uint32_t>(now_us / 1000U));
+    }
 }
 
 void setup() {
-    Serial.setTxBufferSize(1024);
-    Serial.begin(ARMOTHY_BAUD);
+    // Arduino-ESP32 3.x ignores digitalWrite until the pin is registered as GPIO.
+    // Set both output latches directly before either output driver is connected.
+    hal.write_enables(false, false);
     pinMode(PIN_EN_GRAVITY, OUTPUT);
     pinMode(PIN_EN_OTHER, OUTPUT);
+    Serial.setTxBufferSize(1024);
+    Serial.begin(ARMOTHY_BAUD);
 
     for (uint8_t i = 0; i < NUM_AXES; ++i) {
         pinMode(AXES[i].step_pin, OUTPUT);
@@ -116,7 +155,7 @@ void setup() {
     attachInterrupt(digitalPinToInterrupt(PIN_J2_ENC_A), isrJ2, CHANGE);
     attachInterrupt(digitalPinToInterrupt(PIN_J2_ENC_B), isrJ2, CHANGE);
 
-    // Start 10 kHz hardware timer for deterministic, UART-independent stepping.
+    // Start the 40 kHz pulse timer after the core and GPIOs are ready.
 #if defined(ESP_ARDUINO_VERSION_MAJOR) && (ESP_ARDUINO_VERSION_MAJOR >= 3)
     g_step_timer = timerBegin(1000000);  // 1 MHz tick
     timerAttachInterrupt(g_step_timer, &onStepTimer);
@@ -132,21 +171,21 @@ void setup() {
 void loop() {
     while (Serial.available()) {
         char ch = static_cast<char>(Serial.read());
+        if (discard_until_newline) {
+            if (ch == '\n') discard_until_newline = false;
+            continue;
+        }
         if (ch == '\n') {
-            while (rx_len > 0 && (rx_buf[rx_len - 1] == ' ' || rx_buf[rx_len - 1] == '\r')) {
-                --rx_len;
-            }
-            rx_buf[rx_len] = '\0';
-            if (rx_len > 0) {
-                core.handle_command(rx_buf, millis(), micros());
-            }
+            if (rx_len)
+                core.handle_wire_line(rx_buf, rx_len, millis(), micros());
             rx_len = 0;
-        } else if (ch != '\r') {
+        } else {
             if (rx_len < sizeof(rx_buf) - 1) {
                 rx_buf[rx_len++] = ch;
             } else {
                 // Reject oversized line cleanly instead of truncating into a bogus command.
                 rx_len = 0;
+                discard_until_newline = true;
                 hal.write_serial("{\"type\":\"err\",\"msg\":\"line_too_long\"}");
             }
         }

@@ -1,3 +1,4 @@
+from dataclasses import replace
 import math
 import unittest
 
@@ -30,6 +31,23 @@ class TrajectoryTest(unittest.TestCase):
             self.assertAlmostEqual(p0[name][1], 0.0, places=9)
             self.assertAlmostEqual(pT[name][0], targets[name], places=9)
             self.assertAlmostEqual(pT[name][1], 0.0, places=9)
+
+    def test_shared_phases_respect_independent_speed_and_accel_caps(self):
+        # The longest solo move can have a short ramp or a high triangular peak.
+        for limits in [((0.4, 8.0), (3.0, 0.8)), ((3.0, 0.5), (0.5, 4.0))]:
+            configs = {
+                name: replace(ARMOTHY_JOINTS[name], max_speed_rad_s=v, max_accel_rad_s2=a)
+                for name, (v, a) in zip(("J1", "J2"), limits)
+            }
+            for scale in (1.0, 0.7):
+                with self.subTest(limits=limits, scale=scale):
+                    traj = plan_synchronized_move(configs, {"J1": 0, "J2": 0},
+                                                  {"J1": 1.0, "J2": -1.0}, scale)
+                    for name, seg in traj.segments.items():
+                        self.assertLessEqual(seg.peak_speed_rad_s, configs[name].max_speed_rad_s * scale + 1e-12)
+                        self.assertLessEqual(seg.accel_rad_s2, configs[name].max_accel_rad_s2 * scale + 1e-12)
+                        self.assertAlmostEqual(seg.peak_speed_rad_s * (seg.accel_time_s + seg.cruise_time_s), 1.0)
+                        self.assertAlmostEqual(2 * seg.accel_time_s + seg.cruise_time_s, traj.duration_s)
 
     def test_negative_direction_and_monotonicity(self):
         starts = {"J1": math.radians(45.0), "J2": math.radians(30.0)}

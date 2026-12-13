@@ -1,0 +1,11 @@
+# Armothy 6-DOF Raspberry Pi 5 udev rules
+# Install to: /etc/udev/rules.d/99-armothy-pi5.rules
+# Reload with: sudo udevadm control --reload-rules && sudo udevadm trigger
+
+# usb_id properties are supplied by the system serial rules before rule 99.
+# Match only the enrolled controller. An unconfigured Pi can still start its portal.
+SUBSYSTEM=="tty", ENV{ID_BUS}=="usb", ENV{ID_SERIAL_SHORT}=="?*", IMPORT{file}="/etc/armothy/esp32-usb-id", ENV{ARMOTHY_ESP32_USB_ID}=="?*", PROGRAM=="/bin/sh /usr/local/libexec/armothy/match-esp32", SYMLINK+="armothy_esp32", GROUP="dialout", MODE="0660"
+
+# Grant dialout group access to Pi 5 RP1 GPIO character devices (avoids nonexistent 'gpio' group on Ubuntu 24.04)
+SUBSYSTEM=="gpio", KERNEL=="gpiochip*", GROUP="dialout", MODE="0660"
+SUBSYSTEM=="i2c-dev", KERNEL=="i2c-1", GROUP="i2c", MODE="0660"

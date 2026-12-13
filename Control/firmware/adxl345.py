@@ -60,13 +60,14 @@ class ADXL345:
             if self.bus.read_byte_data(self.address, register) != expected:
                 raise SensorFault(f'ADXL345 configuration changed at 0x{register:02x}')
 
-    def read_batch(self):
+    def read_batch(self, verify_config: bool = False):
         if not self.ready:
             raise SensorFault('Explicit configure() required before acquisition')
         start = self.clock()
         try:
             # Detect reset or an unexpected other writer; no fabricated zero samples.
-            self._verify_configuration()
+            if verify_config:
+                self._verify_configuration()
             interrupt = self.bus.read_byte_data(self.address, 0x30)
             count = self.bus.read_byte_data(self.address, 0x39) & 0x3F
             if interrupt & 1 or count >= 32:

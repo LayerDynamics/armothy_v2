@@ -97,6 +97,18 @@ def plan_synchronized_move(
 
     ta = gov.accel_time_s
     tc = gov.cruise_time_s
+    # Stretch every phase by the same factor: speed falls by that factor
+    # and acceleration by its square, while each axis covers the same distance.
+    stretch = 1.0
+    for name, profile in unconstrained.items():
+        cfg = configs[name]
+        speed = profile.distance_rad / (ta + tc)
+        speed_ratio = speed / (cfg.max_speed_rad_s * speed_scale)
+        accel_ratio = (speed / ta) / (cfg.max_accel_rad_s2 * speed_scale)
+        stretch = max(stretch, speed_ratio, math.sqrt(accel_ratio))
+    ta *= stretch
+    tc *= stretch
+    T = 2 * ta + tc
     segs: dict[str, AxisSegment] = {}
     for name, target in targets_rad.items():
         dist = abs(target - starts_rad[name])

@@ -69,8 +69,20 @@ class ADXLTests(unittest.TestCase):
 
     def test_reset_detected(self):
         self.bus.registers[0x31] = 0
-        with self.assertRaises(SensorFault): self.reader.read_batch()
+        with self.assertRaises(SensorFault): self.reader.read_batch(verify_config=True)
         self.assertFalse(self.reader.ready)
+
+    def test_read_batch_skips_redundant_config_reads_by_default(self):
+        reads = []
+        orig_read = self.bus.read_byte_data
+        def tracked_read(addr, reg):
+            reads.append(reg)
+            return orig_read(addr, reg)
+        self.bus.read_byte_data = tracked_read
+        self.bus.samples = [(256, 0, 0)]
+        self.reader.read_batch()
+        for cfg_reg in ADXL345.CONFIG:
+            self.assertNotIn(cfg_reg, reads)
 
     def test_short_sample_rejected(self):
         self.bus.samples = [(0, 0, 256)]; self.bus.short = True

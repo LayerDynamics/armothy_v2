@@ -10,6 +10,8 @@
 #include <cstdint>
 #include <cstring>
 #include <deque>
+#include <atomic>
+#include <mutex>
 #include <string>
 
 #include "../esp32/include/armothy_core.hpp"
@@ -19,10 +21,14 @@ using namespace armothy;
 struct SimHal {
     bool en_grav = false;
     bool en_other = false;
-    bool home_switches[NUM_AXES] = {false, false, false, false, false, false};
-    int32_t step_deltas[NUM_AXES] = {0, 0, 0, 0, 0, 0};
+    std::atomic<bool> home_switches[NUM_AXES]{};
+    int32_t step_deltas[NUM_AXES] = {};
     uint8_t gripper_coil_mask = 0;
     std::deque<std::string> tx_queue;
+    std::mutex irq_mutex;
+    std::mutex tx_mutex;
+    size_t tx_bytes = 0;
+    static constexpr size_t TX_CAPACITY = 1024;
 
     void write_enables(bool gravity_en, bool other_en) {
         en_grav = gravity_en;
@@ -36,7 +42,7 @@ struct SimHal {
     }
 
     bool read_home_switch(uint8_t axis) {
-        return axis < NUM_AXES ? home_switches[axis] : false;
+        return axis < NUM_AXES && home_switches[axis].load();
     }
 
     void write_gripper_coils(uint8_t mask) {
@@ -44,16 +50,24 @@ struct SimHal {
     }
 
     void write_serial(const char *line) {
+        std::lock_guard<std::mutex> lock(tx_mutex);
+        const size_t bytes = std::strlen(line) + 2;  // println adds CRLF
+        if (std::strncmp(line, "{\"type\":\"telem\"", 15) == 0 && tx_bytes + bytes > TX_CAPACITY) return;
         tx_queue.emplace_back(line);
+        tx_bytes += bytes;
     }
 
-    void lock_irq() {}
-    void unlock_irq() {}
+    void lock_irq() { irq_mutex.lock(); }
+    void unlock_irq() { irq_mutex.unlock(); }
 };
 
 struct ArmothySimContext {
     SimHal hal;
     ArmothyCore<SimHal> core;
+    std::mutex rx_mutex;
+    char rx_buf[192];
+    size_t rx_len = 0;
+    bool discard_until_newline = false;
 
     ArmothySimContext() : hal(), core(hal) {}
 };
@@ -70,17 +84,51 @@ void armothy_destroy(ArmothySimContext *ctx) {
     delete ctx;
 }
 
+void armothy_rx_bytes(ArmothySimContext *ctx, const char *data, size_t len, uint32_t now_ms, uint32_t now_us) {
+    if (!ctx || !data) return;
+    std::lock_guard<std::mutex> lock(ctx->rx_mutex);
+    for (size_t i = 0; i < len; ++i) {
+        const char ch = data[i];
+        if (ctx->discard_until_newline) {
+            if (ch == '\n') ctx->discard_until_newline = false;
+        } else if (ch == '\n') {
+            if (ctx->rx_len)
+                ctx->core.handle_wire_line(ctx->rx_buf, ctx->rx_len, now_ms, now_us);
+            ctx->rx_len = 0;
+        } else {
+            if (ctx->rx_len == sizeof(ctx->rx_buf) - 1) {
+                ctx->rx_len = 0;
+                ctx->discard_until_newline = true;
+                ctx->hal.write_serial("{\"type\":\"err\",\"msg\":\"line_too_long\"}");
+            } else {
+                ctx->rx_buf[ctx->rx_len++] = ch;
+            }
+        }
+    }
+}
+
 void armothy_rx_line(ArmothySimContext *ctx, const char *line, uint32_t now_ms, uint32_t now_us) {
     if (!ctx || !line) return;
-    ctx->core.handle_command(line, now_ms, now_us);
+    std::string frame(line);
+    frame.push_back('\n');
+    armothy_rx_bytes(ctx, frame.data(), frame.size(), now_ms, now_us);
+}
+
+bool armothy_tx_full(ArmothySimContext *ctx) {
+    if (!ctx) return true;
+    std::lock_guard<std::mutex> lock(ctx->hal.tx_mutex);
+    return ctx->hal.tx_bytes >= SimHal::TX_CAPACITY;
 }
 
 int32_t armothy_pop_tx_line(ArmothySimContext *ctx, char *out_buf, int32_t buf_len) {
-    if (!ctx || !out_buf || buf_len <= 0 || ctx->hal.tx_queue.empty()) return 0;
+    if (!ctx || !out_buf || buf_len <= 0) return 0;
+    std::lock_guard<std::mutex> lock(ctx->hal.tx_mutex);
+    if (ctx->hal.tx_queue.empty()) return 0;
     const std::string &front = ctx->hal.tx_queue.front();
     int32_t n = static_cast<int32_t>(std::min<size_t>(front.size(), static_cast<size_t>(buf_len - 1)));
     std::memcpy(out_buf, front.data(), static_cast<size_t>(n));
     out_buf[n] = '\0';
+    ctx->hal.tx_bytes -= front.size() + 2;
     ctx->hal.tx_queue.pop_front();
     return n;
 }
@@ -100,8 +148,9 @@ void armothy_tick(ArmothySimContext *ctx, uint32_t now_ms, uint32_t now_us) {
     ctx->core.tick(now_ms, now_us);
 }
 
-void armothy_consume_step_deltas(ArmothySimContext *ctx, int32_t out_deltas[6]) {
+void armothy_consume_step_deltas(ArmothySimContext *ctx, int32_t out_deltas[7]) {
     if (!ctx || !out_deltas) return;
+    std::lock_guard<std::mutex> lock(ctx->hal.irq_mutex);
     for (uint8_t i = 0; i < NUM_AXES; ++i) {
         out_deltas[i] = ctx->hal.step_deltas[i];
         ctx->hal.step_deltas[i] = 0;
@@ -110,12 +159,13 @@ void armothy_consume_step_deltas(ArmothySimContext *ctx, int32_t out_deltas[6]) 
 
 void armothy_get_state(
     ArmothySimContext *ctx,
-    int32_t out_steps[6],
+    int32_t out_steps[7],
     uint8_t *en_grav,
     uint8_t *en_other,
     uint8_t *fault_hold
 ) {
     if (!ctx) return;
+    std::lock_guard<std::mutex> lock(ctx->hal.irq_mutex);
     if (out_steps) {
         for (uint8_t i = 0; i < NUM_AXES; ++i) {
             out_steps[i] = ctx->core.current_steps(i);
@@ -128,6 +178,7 @@ void armothy_get_state(
 
 void armothy_get_gripper_state(ArmothySimContext *ctx, int32_t *out_steps, uint8_t *out_coil_mask) {
     if (!ctx) return;
+    std::lock_guard<std::mutex> lock(ctx->hal.irq_mutex);
     if (out_steps) *out_steps = ctx->core.gripper_steps();
     if (out_coil_mask) *out_coil_mask = ctx->hal.gripper_coil_mask;
 }

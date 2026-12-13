@@ -12,11 +12,11 @@ interface WaypointsTabProps {
 }
 
 export function WaypointsTab({ snapshot, onError, onInfo }: WaypointsTabProps) {
-  const [name, setName] = useState("pick_demo");
+  const [name, setName] = useState("pick_demo_7dof");
   const [waypoints, setWaypoints] = useState<Waypoint[]>([
-    { j1_deg: 0, j2_deg: 0, speed_scale: 0.6, dwell_s: 0.4 },
-    { j1_deg: 35, j2_deg: 25, speed_scale: 0.6, dwell_s: 0.5 },
-    { j1_deg: -35, j2_deg: 20, speed_scale: 0.6, dwell_s: 0.5 },
+    { j1_deg: 0, j2_deg: 0, j3_deg: 0, j4_deg: 0, j5_deg: 0, j6_deg: 0, j7_deg: 0, gripper_mm: 40, speed_scale: 0.6, dwell_s: 0.4 },
+    { j1_deg: 35, j2_deg: 25, j3_deg: 0, j4_deg: 30, j5_deg: -15, j6_deg: 0, j7_deg: 0, gripper_mm: 10, speed_scale: 0.6, dwell_s: 0.5 },
+    { j1_deg: -35, j2_deg: 20, j3_deg: 0, j4_deg: 20, j5_deg: -10, j6_deg: 0, j7_deg: 0, gripper_mm: 40, speed_scale: 0.6, dwell_s: 0.5 },
   ]);
   const [saved, setSaved] = useState<Record<string, Waypoint[]>>({});
   const [running, setRunning] = useState(false);
@@ -36,11 +36,26 @@ export function WaypointsTab({ snapshot, onError, onInfo }: WaypointsTabProps) {
   }, []);
 
   const teachCurrent = () => {
+    const q = snapshot?.joints_7dof_deg ?? [
+      snapshot?.joints.J1.angle_deg ?? 0,
+      snapshot?.joints.J2.angle_deg ?? 0,
+      snapshot?.joints.J3?.angle_deg ?? 0,
+      snapshot?.joints.J4?.angle_deg ?? 0,
+      snapshot?.joints.J5?.angle_deg ?? 0,
+      snapshot?.joints.J6?.angle_deg ?? 0,
+      snapshot?.joints.J7?.angle_deg ?? 0,
+    ];
     setWaypoints((prev) => [
       ...prev,
       {
-        j1_deg: Number((snapshot?.joints.J1.angle_deg ?? 0).toFixed(1)),
-        j2_deg: Number((snapshot?.joints.J2.angle_deg ?? 0).toFixed(1)),
+        j1_deg: Number((q[0] ?? 0).toFixed(1)),
+        j2_deg: Number((q[1] ?? 0).toFixed(1)),
+        j3_deg: Number((q[2] ?? 0).toFixed(1)),
+        j4_deg: Number((q[3] ?? 0).toFixed(1)),
+        j5_deg: Number((q[4] ?? 0).toFixed(1)),
+        j6_deg: Number((q[5] ?? 0).toFixed(1)),
+        j7_deg: Number((q[6] ?? 0).toFixed(1)),
+        gripper_mm: snapshot?.gripper?.opening_mm == null ? null : Number(snapshot.gripper.opening_mm.toFixed(1)),
         speed_scale: 0.6,
         dwell_s: 0.5,
       },
@@ -63,11 +78,24 @@ export function WaypointsTab({ snapshot, onError, onInfo }: WaypointsTabProps) {
     try {
       for (const wp of waypoints) {
         if (stopRef.current) break;
-        const res = await api.moveSync(wp.j1_deg, wp.j2_deg, wp.speed_scale);
-        const waitMs = Math.max(300, (res.duration_s + wp.dwell_s) * 1000);
+        const degs = [
+          wp.j1_deg,
+          wp.j2_deg,
+          wp.j3_deg ?? 0,
+          wp.j4_deg ?? 0,
+          wp.j5_deg ?? 0,
+          wp.j6_deg ?? 0,
+          wp.j7_deg ?? 0,
+        ];
+        const durMs = Math.max(400, Math.round(1800 / Math.max(0.1, wp.speed_scale)));
+        const res = await api.moveAll(degs, durMs);
+        if (wp.gripper_mm != null) {
+          await api.setGripper(wp.gripper_mm);
+        }
+        const waitMs = Math.max(300, res.duration_ms + wp.dwell_s * 1000);
         await new Promise((r) => setTimeout(r, waitMs));
       }
-      if (!stopRef.current) onInfo(`Completed sequence "${name}"`);
+      if (!stopRef.current) onInfo(`Completed 7-DOF sequence "${name}"`);
     } catch (e) {
       onError((e as Error).message);
     } finally {
@@ -75,14 +103,18 @@ export function WaypointsTab({ snapshot, onError, onInfo }: WaypointsTabProps) {
     }
   };
 
+  const updateWp = (idx: number, field: keyof Waypoint, value: number) => {
+    setWaypoints((prev) => prev.map((w, i) => (i === idx ? { ...w, [field]: value } : w)));
+  };
+
   return (
     <div className="grid gap-4 lg:grid-cols-12">
-      <Card className="lg:col-span-8">
+      <Card className="lg:col-span-9">
         <CardHeader>
           <CardTitle className="flex items-center justify-between">
             <span className="flex items-center gap-2">
               <ListOrdered className="h-4 w-4 text-primary" />
-              Waypoint Sequence Editor
+              7-DOF Waypoint Sequence Editor
             </span>
             <div className="flex items-center gap-2">
               <Input
@@ -118,77 +150,69 @@ export function WaypointsTab({ snapshot, onError, onInfo }: WaypointsTabProps) {
               )}
             </div>
           </CardTitle>
-          <CardDescription>Executes time-synchronized MOVE_SYNC waypoints sequentially.</CardDescription>
+          <CardDescription>Executes collision-checked 7-DOF MOVE_ALL + gripper waypoints sequentially.</CardDescription>
         </CardHeader>
-        <CardContent>
+        <CardContent className="overflow-x-auto">
           <table className="w-full text-left font-mono text-xs">
             <thead className="border-b text-muted-foreground">
               <tr>
-                <th className="py-2 pr-3">#</th>
-                <th className="py-2 pr-3">J1 (°)</th>
-                <th className="py-2 pr-3">J2 (°)</th>
-                <th className="py-2 pr-3">Speed (0.1–1)</th>
-                <th className="py-2 pr-3">Dwell (s)</th>
+                <th className="py-2 pr-2">#</th>
+                <th className="py-2 pr-2">J1</th>
+                <th className="py-2 pr-2">J2</th>
+                <th className="py-2 pr-2">J3</th>
+                <th className="py-2 pr-2">J4</th>
+                <th className="py-2 pr-2">J5</th>
+                <th className="py-2 pr-2">J6</th>
+                <th className="py-2 pr-2">J7</th>
+                <th className="py-2 pr-2">Grip</th>
+                <th className="py-2 pr-2">Spd</th>
+                <th className="py-2 pr-2">Dwell</th>
                 <th className="py-2"></th>
               </tr>
             </thead>
             <tbody>
               {waypoints.map((wp, idx) => (
                 <tr key={idx} className="border-b border-border/50">
-                  <td className="py-2 pr-3 text-muted-foreground">{idx + 1}</td>
-                  <td className="py-2 pr-3">
+                  <td className="py-2 pr-2 text-muted-foreground">{idx + 1}</td>
+                  {(["j1_deg", "j2_deg", "j3_deg", "j4_deg", "j5_deg", "j6_deg", "j7_deg"] as const).map((field) => (
+                    <td key={field} className="py-2 pr-1.5">
+                      <Input
+                        type="number"
+                        value={wp[field] ?? 0}
+                        onChange={(e) => updateWp(idx, field, Number(e.target.value))}
+                        className="h-7 w-16 font-mono text-xs"
+                      />
+                    </td>
+                  ))}
+                  <td className="py-2 pr-1.5">
                     <Input
                       type="number"
-                      value={wp.j1_deg}
-                      onChange={(e) =>
-                        setWaypoints((prev) =>
-                          prev.map((w, i) => (i === idx ? { ...w, j1_deg: Number(e.target.value) } : w))
-                        )
-                      }
-                      className="h-7 w-24 font-mono text-xs"
+                      min={0}
+                      max={40}
+                      value={wp.gripper_mm ?? 40}
+                      onChange={(e) => updateWp(idx, "gripper_mm", Number(e.target.value))}
+                      className="h-7 w-16 font-mono text-xs"
                     />
                   </td>
-                  <td className="py-2 pr-3">
-                    <Input
-                      type="number"
-                      value={wp.j2_deg}
-                      onChange={(e) =>
-                        setWaypoints((prev) =>
-                          prev.map((w, i) => (i === idx ? { ...w, j2_deg: Number(e.target.value) } : w))
-                        )
-                      }
-                      className="h-7 w-24 font-mono text-xs"
-                    />
-                  </td>
-                  <td className="py-2 pr-3">
+                  <td className="py-2 pr-1.5">
                     <Input
                       type="number"
                       step={0.1}
                       min={0.1}
                       max={1}
                       value={wp.speed_scale}
-                      onChange={(e) =>
-                        setWaypoints((prev) =>
-                          prev.map((w, i) =>
-                            i === idx ? { ...w, speed_scale: Number(e.target.value) } : w
-                          )
-                        )
-                      }
-                      className="h-7 w-20 font-mono text-xs"
+                      onChange={(e) => updateWp(idx, "speed_scale", Number(e.target.value))}
+                      className="h-7 w-14 font-mono text-xs"
                     />
                   </td>
-                  <td className="py-2 pr-3">
+                  <td className="py-2 pr-1.5">
                     <Input
                       type="number"
                       step={0.1}
                       min={0}
                       value={wp.dwell_s}
-                      onChange={(e) =>
-                        setWaypoints((prev) =>
-                          prev.map((w, i) => (i === idx ? { ...w, dwell_s: Number(e.target.value) } : w))
-                        )
-                      }
-                      className="h-7 w-20 font-mono text-xs"
+                      onChange={(e) => updateWp(idx, "dwell_s", Number(e.target.value))}
+                      className="h-7 w-14 font-mono text-xs"
                     />
                   </td>
                   <td className="py-2 text-right">
@@ -208,10 +232,10 @@ export function WaypointsTab({ snapshot, onError, onInfo }: WaypointsTabProps) {
         </CardContent>
       </Card>
 
-      <Card className="lg:col-span-4">
+      <Card className="lg:col-span-3">
         <CardHeader>
           <CardTitle>Saved Sequences on Pi 5</CardTitle>
-          <CardDescription>Stored in backend/data/sequences.json.</CardDescription>
+          <CardDescription>Stored in ARMOTHY_DATA_DIR/sequences.json (/var/lib/armothy on Pi 5).</CardDescription>
         </CardHeader>
         <CardContent className="space-y-2">
           {Object.keys(saved).length === 0 ? (

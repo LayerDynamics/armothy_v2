@@ -1,0 +1,6 @@
+# Raspberry Pi 5 hardware I/O & signal-processing dependencies (installed by tools/setup-pi5.sh)
+gpiozero>=2.0
+lgpio>=0.2
+gpiod>=2.2,<3
+smbus2>=0.4
+numpy>=1.26

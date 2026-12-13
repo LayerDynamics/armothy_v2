@@ -17,11 +17,14 @@ class JointConfigTests(unittest.TestCase):
         self.assertEqual(ARMOTHY_J1.angle_to_steps(math.pi / 2), 4800)
         self.assertAlmostEqual(ARMOTHY_J1.steps_to_angle(4800), math.pi / 2)
 
-        # J2: 200 * 16 * 16 = 51,200 microsteps/rev
-        self.assertEqual(ARMOTHY_J2.steps_per_output_rev, 51200.0)
-        self.assertAlmostEqual(ARMOTHY_J2.degrees_per_step, 360.0 / 51200.0)
-        self.assertEqual(ARMOTHY_J2.angle_to_steps(math.pi / 2), 12800)
-        self.assertAlmostEqual(ARMOTHY_J2.steps_to_angle(-12800), -math.pi / 2)
+        # J2: 200 * 16 * 36 = 115,200 microsteps/rev
+        self.assertEqual(ARMOTHY_J2.steps_per_output_rev, 115200.0)
+        self.assertAlmostEqual(ARMOTHY_J2.degrees_per_step, 360.0 / 115200.0)
+        self.assertEqual(ARMOTHY_J2.angle_to_steps(math.pi / 2), 28800)
+        self.assertAlmostEqual(ARMOTHY_J2.steps_to_angle(-28800), -math.pi / 2)
+        self.assertLessEqual(ARMOTHY_J2.max_step_rate_hz, 10000.0)
+        self.assertEqual(ARMOTHY_J1.encoder_slots, 36)
+        self.assertEqual(ARMOTHY_J2.encoder_slots, 36)
         self.assertTrue(ARMOTHY_J2.gravity_loaded)
         self.assertFalse(ARMOTHY_J1.gravity_loaded)
 

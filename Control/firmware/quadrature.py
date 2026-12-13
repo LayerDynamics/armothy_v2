@@ -115,6 +115,17 @@ class QuadratureEncoder:
         self._fault = None
         return self.reading()
 
+    @property
+    def phase(self) -> int | None:
+        return self._phase
+
+    def reset(self) -> None:
+        """Zero count and clear fault/reference while preserving the current A/B phase."""
+        self.count = 0
+        self._last_edge = None
+        self._reference = None
+        self._fault = None
+
     def reading(self) -> EncoderReading:
         referenced = self._reference is not None and self._fault is None
         position = (self._reference + self.count * self.radians_per_count

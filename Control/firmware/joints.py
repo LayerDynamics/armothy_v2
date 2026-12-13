@@ -23,9 +23,9 @@ class JointConfig:
     max_angle_rad: float = math.pi
     max_speed_rad_s: float = math.radians(60.0)
     max_accel_rad_s2: float = math.radians(120.0)
-    encoder_slots: int = 96
+    encoder_slots: int = 36
     gravity_loaded: bool = False
-    following_error_limit_rad: float = math.radians(3.0)
+    following_error_limit_rad: float = math.radians(6.0)
     home_angle_rad: float = 0.0
     invert_motor_dir: bool = False
 
@@ -167,9 +167,14 @@ def plan_trapezoidal_move(
     )
 
 
-# Current redesigned Armothy J1/J2 baseline (A4988 at 1/16 microstepping):
-# - J1: 20T -> 120T spur (6:1), 19,200 microsteps/rev
-# - J2: 20T -> 40T spur (2:1) + 20T -> 160T GT2 belt (8:1) = 16:1, 51,200 microsteps/rev
+# Current Armothy UR-style coaxial 7-DOF redundant baseline (A4988 at 1/16 microstepping):
+# - J1:  6:1 coaxial planetary (12T/24T/60T), 19,200 microsteps/rev, 36-slot optical disk (Base Yaw +Z)
+# - J2: 36:1 two-stage coaxial planetary (12T/24T/60T m=1.1 x 2), 115,200 microsteps/rev, 36-slot optical disk (Shoulder Pitch +Y)
+# - J3:  4:1 coaxial planetary (18T/18T/54T m=1.0, slip-on GT2), 12,800 microsteps/rev, 24-slot optical disk (Upper-Arm Roll +Z)
+# - J4: 24:1 two-stage coaxial planetary (S1 12T/24T/60T, S2 20T/20T/60T m=1.0), 76,800 microsteps/rev, 24-slot optical disk (Elbow Pitch +Y)
+# - J5:  4:1 coaxial planetary (18T/18T/54T m=1.0), 12,800 microsteps/rev, 24-slot optical disk (Wrist 1 Pitch +Y)
+# - J6:  4:1 coaxial planetary (18T/18T/54T m=1.0, slip-on GT2), 12,800 microsteps/rev, 24-slot optical disk (Wrist 2 Yaw +Z)
+# - J7:  1:1 direct slip-on GT2 flange, 3,200 microsteps/rev, 24-slot front optical disk (Wrist 3 Tool Roll -Y)
 ARMOTHY_J1 = JointConfig(
     name="J1",
     gear_ratio=6.0,
@@ -179,24 +184,24 @@ ARMOTHY_J1 = JointConfig(
     max_angle_rad=math.pi,
     max_speed_rad_s=math.radians(60.0),
     max_accel_rad_s2=math.radians(120.0),
-    encoder_slots=96,
+    encoder_slots=36,
     gravity_loaded=False,
-    following_error_limit_rad=math.radians(3.0),
+    following_error_limit_rad=math.radians(6.0),
     home_angle_rad=0.0,
 )
 
 ARMOTHY_J2 = JointConfig(
     name="J2",
-    gear_ratio=16.0,
+    gear_ratio=36.0,
     motor_full_steps=200,
     microstepping=16,
     min_angle_rad=-math.pi / 2.0,
     max_angle_rad=math.pi / 2.0,
-    max_speed_rad_s=math.radians(45.0),
-    max_accel_rad_s2=math.radians(90.0),
-    encoder_slots=96,
+    max_speed_rad_s=math.radians(30.0),
+    max_accel_rad_s2=math.radians(60.0),
+    encoder_slots=36,
     gravity_loaded=True,
-    following_error_limit_rad=math.radians(3.0),
+    following_error_limit_rad=math.radians(6.0),
     home_angle_rad=0.0,
 )
 
@@ -208,31 +213,31 @@ ARMOTHY_JOINTS: dict[str, JointConfig] = {
 
 ARMOTHY_J3 = JointConfig(
     name="J3",
-    gear_ratio=12.0,
+    gear_ratio=4.0,
     motor_full_steps=200,
     microstepping=16,
-    min_angle_rad=-math.radians(135.0),
-    max_angle_rad=math.radians(135.0),
-    max_speed_rad_s=math.radians(60.0),
-    max_accel_rad_s2=math.radians(120.0),
-    encoder_slots=96,
-    gravity_loaded=True,
-    following_error_limit_rad=math.radians(3.0),
+    min_angle_rad=-math.pi,
+    max_angle_rad=math.pi,
+    max_speed_rad_s=math.radians(90.0),
+    max_accel_rad_s2=math.radians(180.0),
+    encoder_slots=24,
+    gravity_loaded=False,
+    following_error_limit_rad=math.radians(8.0),
     home_angle_rad=0.0,
 )
 
 ARMOTHY_J4 = JointConfig(
     name="J4",
-    gear_ratio=4.0,
+    gear_ratio=24.0,
     motor_full_steps=200,
     microstepping=16,
-    min_angle_rad=-math.radians(110.0),
-    max_angle_rad=math.radians(110.0),
-    max_speed_rad_s=math.radians(90.0),
-    max_accel_rad_s2=math.radians(180.0),
-    encoder_slots=96,
+    min_angle_rad=-math.radians(135.0),
+    max_angle_rad=math.radians(135.0),
+    max_speed_rad_s=math.radians(45.0),
+    max_accel_rad_s2=math.radians(90.0),
+    encoder_slots=24,
     gravity_loaded=True,
-    following_error_limit_rad=math.radians(4.0),
+    following_error_limit_rad=math.radians(7.5),
     home_angle_rad=0.0,
 )
 
@@ -241,18 +246,33 @@ ARMOTHY_J5 = JointConfig(
     gear_ratio=4.0,
     motor_full_steps=200,
     microstepping=16,
-    min_angle_rad=-math.pi,
-    max_angle_rad=math.pi,
+    min_angle_rad=-math.radians(110.0),
+    max_angle_rad=math.radians(110.0),
     max_speed_rad_s=math.radians(90.0),
     max_accel_rad_s2=math.radians(180.0),
-    encoder_slots=96,
-    gravity_loaded=False,
-    following_error_limit_rad=math.radians(4.0),
+    encoder_slots=24,
+    gravity_loaded=True,
+    following_error_limit_rad=math.radians(8.0),
     home_angle_rad=0.0,
 )
 
 ARMOTHY_J6 = JointConfig(
     name="J6",
+    gear_ratio=4.0,
+    motor_full_steps=200,
+    microstepping=16,
+    min_angle_rad=-math.pi,
+    max_angle_rad=math.pi,
+    max_speed_rad_s=math.radians(90.0),
+    max_accel_rad_s2=math.radians(180.0),
+    encoder_slots=24,
+    gravity_loaded=False,
+    following_error_limit_rad=math.radians(8.0),
+    home_angle_rad=0.0,
+)
+
+ARMOTHY_J7 = JointConfig(
+    name="J7",
     gear_ratio=1.0,
     motor_full_steps=200,
     microstepping=16,
@@ -260,17 +280,17 @@ ARMOTHY_J6 = JointConfig(
     max_angle_rad=math.pi,
     max_speed_rad_s=math.radians(180.0),
     max_accel_rad_s2=math.radians(360.0),
-    encoder_slots=96,
+    encoder_slots=24,
     gravity_loaded=False,
-    following_error_limit_rad=math.radians(5.0),
+    following_error_limit_rad=math.radians(8.0),
     home_angle_rad=0.0,
 )
 
 
 @dataclass(frozen=True)
 class GripperConfig:
-    """24BYJ-48 (ULN2003 8-step half-step, 4096 half-steps/rev) + 12T M1.25 rack-and-pinion gripper."""
-    half_steps_per_rev: int = 4096
+    """24BYJ-48 (ULN2003 8-step half-step, 4075.7728 half-steps/rev) + 12T M1.25 rack-and-pinion gripper."""
+    half_steps_per_rev: float = 4075.7728
     pinion_pitch_dia_mm: float = 15.0
     max_opening_mm: float = 40.0
     max_step_rate_hz: float = 500.0
@@ -287,11 +307,14 @@ class GripperConfig:
 
 ARMOTHY_GRIPPER = GripperConfig()
 
-ARMOTHY_UR_6DOF_JOINTS: dict[str, JointConfig] = {
+ARMOTHY_UR_7DOF_JOINTS: dict[str, JointConfig] = {
     "J1": ARMOTHY_J1,
     "J2": ARMOTHY_J2,
     "J3": ARMOTHY_J3,
     "J4": ARMOTHY_J4,
     "J5": ARMOTHY_J5,
     "J6": ARMOTHY_J6,
+    "J7": ARMOTHY_J7,
 }
+# Legacy alias retained during transition; points to active 7-DOF joint table.
+ARMOTHY_UR_6DOF_JOINTS: dict[str, JointConfig] = ARMOTHY_UR_7DOF_JOINTS

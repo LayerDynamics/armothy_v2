@@ -68,7 +68,7 @@ export default function App() {
 
         {tab === "control" && <ControlTab snapshot={snapshot} onError={onError} onInfo={onInfo} />}
         {tab === "telemetry" && (
-          <TelemetryTab snapshot={snapshot} history={history} onError={onError} onInfo={onInfo} />
+          <TelemetryTab snapshot={wsConnected ? snapshot : null} history={history} onError={onError} onInfo={onInfo} />
         )}
         {tab === "waypoints" && <WaypointsTab snapshot={snapshot} onError={onError} onInfo={onInfo} />}
         {tab === "config" && <ConfigTab snapshot={snapshot} onError={onError} onInfo={onInfo} />}

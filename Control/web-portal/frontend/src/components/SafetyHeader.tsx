@@ -11,6 +11,13 @@ interface SafetyHeaderProps {
 }
 
 export function SafetyHeader({ snapshot, wsConnected, onError }: SafetyHeaderProps) {
+  const armLive = snapshot?.connected && !snapshot.stale_telemetry && snapshot.ms > 0;
+  let gpioMode = "Unknown";
+  if (wsConnected && snapshot) {
+    if (snapshot.pi5_gpio_hardware_mode === true) gpioMode = "Hardware";
+    else if (snapshot.pi5_gpio_backend === "mock") gpioMode = "Mock";
+    else if (snapshot.pi5_gpio_backend === "disabled") gpioMode = "Disabled";
+  }
   const [confirmDrop, setConfirmDrop] = useState(false);
   const myId = getClientId();
   const isOperator = snapshot?.operator_id === myId;
@@ -27,12 +34,15 @@ export function SafetyHeader({ snapshot, wsConnected, onError }: SafetyHeaderPro
   // Global Space / Escape hotkey for immediate gravity-safe E-STOP
   useEffect(() => {
     const onKeyDown = (ev: KeyboardEvent) => {
-      const tag = (ev.target as HTMLElement)?.tagName;
-      if (tag === "INPUT" || tag === "TEXTAREA") return;
-      if (ev.code === "Escape" || ev.code === "Space") {
-        ev.preventDefault();
-        void triggerEstop();
+      if (ev.code !== "Escape" && ev.code !== "Space") return;
+      if (ev.code === "Space") {
+        const target = ev.target;
+        if (target instanceof HTMLTextAreaElement || (target instanceof HTMLElement && target.isContentEditable) ||
+            (target instanceof HTMLInputElement &&
+              ["text", "number", "search", "email", "password", "tel", "url"].includes(target.type))) return;
       }
+      ev.preventDefault();
+      void triggerEstop();
     };
     window.addEventListener("keydown", onKeyDown);
     return () => window.removeEventListener("keydown", onKeyDown);
@@ -84,9 +94,9 @@ export function SafetyHeader({ snapshot, wsConnected, onError }: SafetyHeaderPro
             </div>
           </div>
 
-          <Badge variant={wsConnected && snapshot?.connected ? "success" : "destructive"}>
-            {wsConnected && snapshot?.connected ? <Wifi className="h-3 w-3" /> : <WifiOff className="h-3 w-3" />}
-            {wsConnected && snapshot?.connected ? "LIVE 20 Hz" : "OFFLINE"}
+          <Badge variant={!wsConnected ? "destructive" : armLive ? "success" : "warning"}>
+            {wsConnected ? <Wifi className="h-3 w-3" /> : <WifiOff className="h-3 w-3" />}
+            {!wsConnected ? "Portal offline" : armLive ? "Arm telemetry live" : "Portal online · No arm telemetry"}
           </Badge>
 
           <Badge variant={snapshot?.en_grav ? "success" : "outline"}>
@@ -95,9 +105,34 @@ export function SafetyHeader({ snapshot, wsConnected, onError }: SafetyHeaderPro
           <Badge variant={snapshot?.en_other ? "success" : "outline"}>
             EN_OTHER {snapshot?.en_other ? "ON" : "OFF"}
           </Badge>
-          <Badge variant={snapshot?.homed[0] && snapshot?.homed[1] ? "default" : "warning"}>
-            HOMED {snapshot?.homed[0] ? "J1" : "–"} / {snapshot?.homed[1] ? "J2" : "–"}
+          <Badge variant={snapshot?.homed?.length && snapshot.homed.every(Boolean) ? "default" : "warning"}>
+            HOMED {(snapshot?.homed ?? [false, false, false, false, false, false])
+              .map((h, i) => (h ? `J${i + 1}` : "–"))
+              .join(" / ")}
           </Badge>
+
+          <Badge variant={gpioMode === "Hardware" ? "success" : gpioMode === "Mock" ? "warning" : "outline"}>
+            Pi GPIO · {gpioMode}
+          </Badge>
+
+          {snapshot?.system?.cpu_temp_c != null && (
+            <Badge variant={snapshot.system.cpu_temp_c >= 75 ? "destructive" : "outline"}>
+              Pi 5 {snapshot.system.cpu_temp_c.toFixed(0)}°C
+            </Badge>
+          )}
+
+          {snapshot?.system?.throttled_active && (
+            <Badge variant="destructive">
+              THROTTLED ({snapshot.system.throttled_hex})
+            </Badge>
+          )}
+
+          {snapshot?.ext_estop_asserted && (
+            <Badge variant="destructive">
+              <AlertOctagon className="h-3 w-3" />
+              EXT E-STOP (BCM 21)
+            </Badge>
+          )}
 
           {snapshot?.fault_hold && (
             <Badge variant="destructive">

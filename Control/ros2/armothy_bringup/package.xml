@@ -3,14 +3,20 @@
 <package format="3">
   <name>armothy_bringup</name>
   <version>0.2.0</version>
-  <description>ROS 2 URDF/xacro description, ros2_control config, Gazebo/MuJoCo sim, and ESP32 v2 bridge for Armothy (J1 + J2).</description>
+  <description>ROS 2 URDF/xacro description, ros2_control config, Gazebo/MuJoCo sim, and ESP32 v5 bridge for Armothy 7-DOF.</description>
   <maintainer email="ryan@layerdynamics.local">Ryan O'Boyle</maintainer>
   <license>Apache-2.0</license>
 
+  <exec_depend>ament_index_python</exec_depend>
+  <exec_depend>controller_manager</exec_depend>
   <exec_depend>diagnostic_msgs</exec_depend>
+  <exec_depend>gz_ros2_control</exec_depend>
+  <exec_depend>joint_state_broadcaster</exec_depend>
   <exec_depend>joint_state_publisher_gui</exec_depend>
+  <exec_depend>joint_trajectory_controller</exec_depend>
   <exec_depend>launch</exec_depend>
   <exec_depend>launch_ros</exec_depend>
+  <exec_depend>python3-serial</exec_depend>
   <exec_depend>rclpy</exec_depend>
   <exec_depend>robot_state_publisher</exec_depend>
   <exec_depend>ros_gz_sim</exec_depend>

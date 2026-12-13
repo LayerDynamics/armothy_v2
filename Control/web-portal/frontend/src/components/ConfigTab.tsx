@@ -41,9 +41,10 @@ export function ConfigTab({ snapshot, onError, onInfo }: ConfigTabProps) {
         </CardHeader>
         <CardContent className="space-y-3">
           {cfg && (
-            <div className="flex gap-4 font-mono text-xs text-muted-foreground">
+            <div className="flex flex-wrap gap-4 font-mono text-xs text-muted-foreground">
               <span>Shoulder Z: {cfg.shoulder_height_m} m</span>
               <span>Upper Arm: {cfg.upper_arm_len_m} m</span>
+              {cfg.forearm_len_m !== undefined && <span>Forearm: {cfg.forearm_len_m} m</span>}
             </div>
           )}
           <div className="space-y-2">

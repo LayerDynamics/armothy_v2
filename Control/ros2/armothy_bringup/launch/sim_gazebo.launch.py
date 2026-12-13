@@ -1,4 +1,4 @@
-"""Launch Armothy J1/J2 in Gazebo Sim with ros2_control spawners."""
+"""Launch Armothy 7-DOF in Gazebo Sim with ros2_control spawners."""
 import os
 from ament_index_python.packages import get_package_share_directory
 from launch import LaunchDescription

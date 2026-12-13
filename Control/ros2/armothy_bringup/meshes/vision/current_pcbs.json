@@ -1,0 +1,58 @@
+{
+  "H4": {
+    "board": "Hardware/Electronics/PCB/cam_in_hand/hand_H4/Armothy_Hand_H4.kicad_pcb",
+    "board_sha256": "92716087da249105b32282493e1a2b49afba095ebf011448ac1056077408702b",
+    "step": "Hardware/Electronics/PCB/cam_in_hand/hand_H4/Armothy_Hand_H4_assembly.step",
+    "step_sha256": "3a6733623d4abbc71719246c04d93f2c5d4759534ffee3decb9b9fa89f6e21d6",
+    "export_receipt": "Hardware/Electronics/PCB/cam_in_hand/hand_H4/Armothy_Hand_H4_assembly.step.source.json",
+    "export_receipt_sha256": "24eae5686b0da3fdbed67d4b174c140736c8554a2f591f1762e0943806da8b90",
+    "solid_count": 306,
+    "units": "mm",
+    "tessellation_mm": 0.1,
+    "pupil_height_step_mm": null,
+    "datum_step_mm": [
+      145.0,
+      -105.0
+    ],
+    "assets": {
+      "H4_pcb.stl": {
+        "sha256": "ff903ff10083fc36829972b04f7c1bace8c8e3ac40c904843746a3188972fecd",
+        "solids": 1,
+        "triangles": 5072
+      },
+      "H4_assembly.stl": {
+        "sha256": "349218f7b94a0a5ac865c142fa9f4e8a4ac399801b0f3e33083afad5183cc87c",
+        "solids": 305,
+        "triangles": 91556
+      }
+    }
+  },
+  "OH4": {
+    "board": "Hardware/Electronics/PCB/cam_in_hand/overhead_OH4/Armothy_Overhead.kicad_pcb",
+    "board_sha256": "36e6c58490bb8e0e451143618530c6be8527e673f55c36744bbbd981961bc441",
+    "step": "Hardware/Electronics/PCB/cam_in_hand/overhead_OH4/Armothy_Overhead_OH4_assembly.step",
+    "step_sha256": "cc431633eead9e1ca4950d6ef79cd083ac972e1820aec78a830d74ec4a2b356c",
+    "export_receipt": "Hardware/Electronics/PCB/cam_in_hand/overhead_OH4/Armothy_Overhead_OH4_assembly.step.source.json",
+    "export_receipt_sha256": "b3c6a5c98079db16f6a4cf9bbbda0406a403af6ffe45ff1a9c530c713d9086b2",
+    "solid_count": 466,
+    "units": "mm",
+    "tessellation_mm": 0.1,
+    "pupil_height_step_mm": 16,
+    "datum_step_mm": [
+      136.0,
+      -92.3
+    ],
+    "assets": {
+      "OH4_pcb.stl": {
+        "sha256": "9c0e67e6a1d4e60654fa8f4f96ec975960acf9b26d436813a834be673e3ba463",
+        "solids": 1,
+        "triangles": 6652
+      },
+      "OH4_assembly.stl": {
+        "sha256": "667a61f1fc4a49e0c91b7e5703c3a2e3d0d1f453f65bd5d6c3611aa506e70a22",
+        "solids": 465,
+        "triangles": 158064
+      }
+    }
+  }
+}

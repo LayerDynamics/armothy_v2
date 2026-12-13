@@ -116,6 +116,8 @@ class JointSupervisor:
         self.driver_enabled = False
         self._commanded_steps: int | None = None
         self._fault_reason: str | None = None
+        self._target_steps: int | None = None
+        self._external_angle_rad: float | None = None
 
     def _latch_fault(self, reason: str, force_disable: bool = False):
         self._fault_reason = reason
@@ -134,6 +136,8 @@ class JointSupervisor:
         self.debouncer.reset()
         self.driver_enabled = True
         self._commanded_steps = None
+        self._target_steps = None
+        self._external_angle_rad = None
         self.state = JointState.HOMING_APPROACH
         return self.status()
 
@@ -176,6 +180,8 @@ class JointSupervisor:
         if self.state in (JointState.FAULT_HOLD, JointState.FAULT_DISABLED):
             raise SupervisorFault("Explicit clear_fault_and_rehome() required after a fault")
         self.driver_enabled = True
+        self._target_steps = None
+        self._external_angle_rad = None
         self._commanded_steps = int(commanded_steps)
         self.state = JointState.READY
         return self.status()
@@ -188,7 +194,19 @@ class JointSupervisor:
             )
         self.config.check_target(target_rad)
         self.state = JointState.MOVING
-        return self.config.angle_to_steps(target_rad)
+        self._target_steps = self.config.angle_to_steps(target_rad)
+        return self._target_steps
+
+    def observe_controller_motion(self, steps: int, idle: bool, encoder_count: int | None) -> None:
+        """Record a homed controller sample. Only idle at the requested target completes a move."""
+        if not self.homed:
+            return
+        self._commanded_steps = steps
+        self._external_angle_rad = (None if encoder_count is None else
+                                    encoder_count * math.tau / self.config.encoder_counts_per_rev)
+        if self.state == JointState.MOVING and idle and steps == self._target_steps:
+            self.state = JointState.READY
+            self._target_steps = None
 
     def feed_encoder_edge(self, a: int, b: int, timestamp_ns: int) -> SupervisorStatus:
         """Feed one timestamped A/B edge; latches a gravity-safe fault on EncoderFault."""
@@ -242,6 +260,8 @@ class JointSupervisor:
         """Explicit operator recovery: clears fault and requires a new homing cycle."""
         self._fault_reason = None
         self._commanded_steps = None
+        self._target_steps = None
+        self._external_angle_rad = None
         self.debouncer.reset()
         self.state = JointState.UNHOMED
         # Keep driver enabled if gravity-loaded so the arm does not drop while preparing to rehome.
@@ -255,7 +275,7 @@ class JointSupervisor:
             if self._commanded_steps is not None
             else None
         )
-        meas_rad = reading.position_rad
+        meas_rad = self._external_angle_rad if self._external_angle_rad is not None else reading.position_rad
         err_rad = (
             abs(cmd_rad - meas_rad)
             if cmd_rad is not None and meas_rad is not None

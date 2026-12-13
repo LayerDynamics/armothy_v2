@@ -21,7 +21,7 @@ export function ControlTab({ snapshot, onError, onInfo }: ControlTabProps) {
   const [targetJ1, setTargetJ1] = useState(0);
   const [targetJ2, setTargetJ2] = useState(0);
   const [speedScale, setSpeedScale] = useState(0.6);
-  const [targetWrist, setTargetWrist] = useState<[number, number, number, number]>([0, 0, 0, 0]);
+  const [targetWrist, setTargetWrist] = useState<[number, number, number, number, number]>([0, 0, 0, 0, 0]);
   const [gripMm, setGripMm] = useState<number>(40);
 
   const [xyz, setXyz] = useState({ x: "0.120", y: "0.000", z: "0.254" });
@@ -47,6 +47,35 @@ export function ControlTab({ snapshot, onError, onInfo }: ControlTabProps) {
     void run(() => api.moveJoint(joint, next), `Jogged ${joint} -> ${next.toFixed(1)}°`);
   };
 
+  const moveAll = async () => {
+    const [state, config] = await Promise.all([api.getState(), api.getConfig()]);
+    if (!state.connected || state.stale_telemetry) {
+      throw new Error("A seven-axis move requires current joint positions.");
+    }
+    const targets = [targetJ1, targetJ2, ...targetWrist];
+    let seconds = 0.05; // Minimum MOVE_ALL duration accepted by the controller.
+    for (const [i, name] of (["J1", "J2", "J3", "J4", "J5", "J6", "J7"] as const).entries()) {
+      const joint = state.joints[name];
+      const limits = config.joints[name];
+      if (!joint || !Number.isFinite(joint.angle_deg) || !limits ||
+          ![limits.microsteps_per_rev, limits.max_speed_deg_s, limits.max_accel_deg_s2]
+            .every(value => Number.isFinite(value) && value > 0)) {
+        throw new Error(`Missing position or motion limits for ${name}.`);
+      }
+      const degreesPerStep = 360 / limits.microsteps_per_rev;
+      const start = Math.round(joint.angle_deg / degreesPerStep);
+      const travel = Math.ceil(Math.abs(targets[i] / degreesPerStep - start)) * degreesPerStep;
+      // The firmware spends 20% of the shared time accelerating and 20% braking.
+      seconds = Math.max(seconds, travel / (0.8 * limits.max_speed_deg_s * speedScale),
+        Math.sqrt(travel / (0.16 * limits.max_accel_deg_s2 * speedScale)));
+    }
+    const durationMs = Math.ceil(seconds * 1000);
+    if (durationMs > 30000) {
+      throw new Error("This move exceeds 30 seconds. Increase the speed or choose a closer target.");
+    }
+    await api.moveAll(targets, durationMs);
+  };
+
   const handleSolveIk = async () => {
     try {
       const res = await api.solveIk(Number(xyz.x), Number(xyz.y), Number(xyz.z));
@@ -55,6 +84,15 @@ export function ControlTab({ snapshot, onError, onInfo }: ControlTabProps) {
       if (res.branches[0]) {
         setTargetJ1(res.branches[0].j1_deg);
         setTargetJ2(res.branches[0].j2_deg);
+        if (res.branches[0].joints_deg && res.branches[0].joints_deg.length === 7) {
+          setTargetWrist([
+            res.branches[0].joints_deg[2],
+            res.branches[0].joints_deg[3],
+            res.branches[0].joints_deg[4],
+            res.branches[0].joints_deg[5],
+            res.branches[0].joints_deg[6],
+          ]);
+        }
       }
       onInfo(`Found ${res.branches.length} valid IK branch(es)`);
     } catch (e) {
@@ -70,7 +108,7 @@ export function ControlTab({ snapshot, onError, onInfo }: ControlTabProps) {
         <Arm3DViewport
           j1Deg={curJ1}
           j2Deg={curJ2}
-          joints6DofDeg={snapshot?.joints_6dof_deg}
+          joints7DofDeg={snapshot?.joints_7dof_deg}
           gripperMm={snapshot?.gripper?.opening_mm ?? gripMm}
           targetJ1Deg={targetJ1}
           targetJ2Deg={targetJ2}
@@ -243,31 +281,32 @@ export function ControlTab({ snapshot, onError, onInfo }: ControlTabProps) {
         </Card>
 
 
-        {/* 6-DOF Wrist (J3-J6) + 24BYJ-48 Parallel Jaw Gripper Card */}
+        {/* 7-DOF Arm (J3-J7) + 24BYJ-48 Parallel Jaw Gripper Card */}
         <Card>
           <CardHeader>
             <CardTitle className="flex items-center justify-between text-base">
-              <span>6-DOF Arm (MOVE_ALL) &amp; 24BYJ-48 Gripper</span>
+              <span>7-DOF Arm (MOVE_ALL) &amp; 24BYJ-48 Gripper</span>
               <Badge variant="outline">
-                Grip {(snapshot?.gripper?.opening_mm ?? gripMm).toFixed(1)} mm
+                {snapshot?.gripper?.opening_mm == null ? "Grip position unavailable" : `Grip ${snapshot.gripper.opening_mm.toFixed(1)} mm`}
               </Badge>
             </CardTitle>
             <CardDescription>
-              Coordinated J1–J6 motion (v4 firmware) &amp; 0–40 mm rack-and-pinion gripper.
+              Coordinated J1–J7 motion (v5 firmware) &amp; 0–40 mm rack-and-pinion gripper.
             </CardDescription>
           </CardHeader>
           <CardContent className="space-y-3">
             {([
-              { label: "J3 Elbow (±135°, 12:1)", idx: 0, min: -135, max: 135 },
-              { label: "J4 Wrist 1 (±110°, 4:1)", idx: 1, min: -110, max: 110 },
-              { label: "J5 Wrist 2 (±180°, 4:1)", idx: 2, min: -180, max: 180 },
-              { label: "J6 Tool Roll (±180°, 1:1)", idx: 3, min: -180, max: 180 },
+              { label: "J3 Upper-Arm Roll (±180°, 4:1)", idx: 0, min: -180, max: 180 },
+              { label: "J4 Elbow Pitch (±135°, 24:1)", idx: 1, min: -135, max: 135 },
+              { label: "J5 Wrist 1 Pitch (±110°, 4:1)", idx: 2, min: -110, max: 110 },
+              { label: "J6 Wrist 2 Yaw (±180°, 4:1)", idx: 3, min: -180, max: 180 },
+              { label: "J7 Wrist 3 Tool Roll (±180°, 1:1)", idx: 4, min: -180, max: 180 },
             ] as const).map((w) => (
               <div key={w.label} className="space-y-1">
                 <div className="flex justify-between text-xs">
                   <span>{w.label}</span>
                   <span className="font-mono text-muted-foreground">
-                    Live {(snapshot?.joints_6dof_deg?.[w.idx + 2] ?? 0).toFixed(1)}° /{" "}
+                    Live {(snapshot?.joints_7dof_deg?.[w.idx + 2] ?? 0).toFixed(1)}° /{" "}
                     <strong className="text-foreground">{targetWrist[w.idx].toFixed(1)}°</strong>
                   </span>
                 </div>
@@ -280,7 +319,7 @@ export function ControlTab({ snapshot, onError, onInfo }: ControlTabProps) {
                   onChange={(e) => {
                     const v = Number(e.target.value);
                     setTargetWrist((prev) => {
-                      const next = [...prev] as [number, number, number, number];
+                      const next = [...prev] as [number, number, number, number, number];
                       next[w.idx] = v;
                       return next;
                     });
@@ -294,17 +333,13 @@ export function ControlTab({ snapshot, onError, onInfo }: ControlTabProps) {
               className="w-full"
               onClick={() =>
                 run(
-                  () =>
-                    api.moveAll(
-                      [targetJ1, targetJ2, targetWrist[0], targetWrist[1], targetWrist[2], targetWrist[3]],
-                      Math.round(1200 / Math.max(0.2, speedScale))
-                    ),
+                  moveAll,
                   `MOVE_ALL -> [${targetJ1.toFixed(0)}°, ${targetJ2.toFixed(0)}°, ${targetWrist.map((v) => v.toFixed(0) + "°").join(", ")}]`
                 )
               }
             >
               <Play className="h-3.5 w-3.5" />
-              Execute 6-DOF MOVE_ALL
+              Execute 7-DOF MOVE_ALL
             </Button>
 
             <div className="space-y-1.5 border-t border-border pt-3">
@@ -328,10 +363,13 @@ export function ControlTab({ snapshot, onError, onInfo }: ControlTabProps) {
                 <Button size="sm" variant="secondary" className="flex-1" onClick={() => { setGripMm(0); void run(() => api.setGripper(0), "Gripper CLOSE (0 mm)"); }}>
                   Close (0 mm)
                 </Button>
-                <Button size="sm" onClick={() => run(() => api.setGripper(gripMm), `Gripper -> ${gripMm.toFixed(1)} mm`)}>
+                <Button size="sm" disabled={snapshot?.gripper?.transport === "pi5_gpio_unavailable"} onClick={() => run(() => api.setGripper(gripMm), `Gripper -> ${gripMm.toFixed(1)} mm`)}>
                   Set
                 </Button>
-                <Button size="sm" variant="outline" onClick={() => run(() => api.zeroGripper(), "Gripper zeroed at 0 mm")}>
+                <Button size="sm" variant="outline" onClick={() => run(() => api.homeGripper(), "Homing gripper (BCM 7)")}>
+                  Home
+                </Button>
+                <Button size="sm" variant="outline" disabled={snapshot?.gripper?.transport === "pi5_gpio_unavailable"} onClick={() => run(() => api.zeroGripper(), "Gripper zeroed at 0 mm")}>
                   Zero
                 </Button>
               </div>
@@ -344,10 +382,10 @@ export function ControlTab({ snapshot, onError, onInfo }: ControlTabProps) {
           <CardHeader>
             <CardTitle className="flex items-center gap-2">
               <Crosshair className="h-4 w-4 text-primary" />
-              Cartesian Target (Analytical IK)
+              Cartesian Target (7-DOF IK)
             </CardTitle>
             <CardDescription>
-              Reachable hemisphere: radius 0.180 m centered at (0, 0, 0.120 m).
+              Damped-least-squares 7-DOF TCP IK (J2 shoulder at Z = 0.216 m, 0.165 m upper arm + 0.135 m forearm).
             </CardDescription>
           </CardHeader>
           <CardContent className="space-y-3">

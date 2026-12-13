@@ -16,12 +16,15 @@ setup(
         (os.path.join("share", package_name, "launch"), glob("launch/*.py")),
         (os.path.join("share", package_name, "rviz"), glob("rviz/*")),
         (os.path.join("share", package_name, "sim"), glob("sim/*")),
-    ],
-    install_requires=["setuptools"],
+        (os.path.join("share", package_name, "firmware"), glob("../../firmware/*.py")),
+    ] + [(os.path.join("share", package_name, directory),
+          [os.path.join(directory, filename) for filename in filenames])
+         for directory, _, filenames in os.walk("meshes") if filenames],
+    install_requires=["setuptools", "pyserial"],
     zip_safe=True,
     maintainer="Ryan O'Boyle",
     maintainer_email="ryan@layerdynamics.local",
-    description="ROS 2 description, ros2_control, Gazebo/MuJoCo simulation, and ESP32 v2 bridge for Armothy.",
+    description="ROS 2 description, ros2_control, Gazebo/MuJoCo simulation, and ESP32 v5 7-DOF bridge for Armothy.",
     license="Apache-2.0",
     entry_points={
         "console_scripts": [

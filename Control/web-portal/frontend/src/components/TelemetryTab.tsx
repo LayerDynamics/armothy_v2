@@ -80,6 +80,8 @@ function Sparkline({
 }
 
 export function TelemetryTab({ snapshot, history, onError, onInfo }: TelemetryTabProps) {
+  const pi = snapshot?.pi5_inputs;
+  const armLive = snapshot?.connected && !snapshot.stale_telemetry && snapshot.ms > 0;
   const toggleRecording = async () => {
     try {
       if (snapshot?.recording) {
@@ -237,7 +239,7 @@ export function TelemetryTab({ snapshot, history, onError, onInfo }: TelemetryTa
       <Card>
         <CardHeader>
           <CardTitle>Raw Hardware & Sensor Registers</CardTitle>
-          <CardDescription>96-slot optical quadrature (384 CPR x4) & mechanical home switches.</CardDescription>
+          <CardDescription>J1–J2 inputs from ESP32 · J3–J7 inputs from Pi GPIO ({snapshot?.pi5_gpio_backend ?? "unavailable"})</CardDescription>
         </CardHeader>
         <CardContent>
           <div className="overflow-x-auto">
@@ -256,25 +258,31 @@ export function TelemetryTab({ snapshot, history, onError, onInfo }: TelemetryTa
                 </tr>
               </thead>
               <tbody>
-                {(["J1", "J2"] as const).map((name) => {
-                  const j = snapshot?.joints[name];
+                {(["J1", "J2", "J3", "J4", "J5", "J6", "J7"] as const).map((name) => {
+                  const j = armLive ? snapshot?.joints[name] : undefined;
+                  const onPi = name !== "J1" && name !== "J2";
+                  const bits = onPi ? pi?.encoder_ab[name] : j?.enc_ab;
+                  const count = onPi ? pi?.encoders[name] : j?.enc_counts;
+                  const home = onPi ? pi?.home_switches[name] : j?.home_switch;
+                  const fault = onPi ? pi?.encoder_faults[name] : j?.enc_fault;
+                  const paired = onPi && !pi ? undefined : j;
                   return (
                     <tr key={name} className="border-b border-border/50">
                       <td className="py-2 pr-4 font-semibold">{name}</td>
-                      <td className="py-2 pr-4">{j?.steps ?? 0}</td>
-                      <td className="py-2 pr-4">{(j?.angle_deg ?? 0).toFixed(2)}</td>
-                      <td className="py-2 pr-4">{j?.enc_counts ?? 0}</td>
-                      <td className="py-2 pr-4">{(j?.enc_deg ?? 0).toFixed(2)}</td>
-                      <td className="py-2 pr-4">{(j?.following_error_deg ?? 0).toFixed(2)}</td>
-                      <td className="py-2 pr-4">{((j?.enc_ab ?? 0) & 3).toString(2).padStart(2, "0")}</td>
+                      <td className="py-2 pr-4">{j?.steps ?? "—"}</td>
+                      <td className="py-2 pr-4">{j?.angle_deg.toFixed(2) ?? "—"}</td>
+                      <td className="py-2 pr-4">{count ?? "—"}</td>
+                      <td className="py-2 pr-4">{paired?.enc_deg.toFixed(2) ?? "—"}</td>
+                      <td className="py-2 pr-4">{paired?.following_error_deg.toFixed(2) ?? "—"}</td>
+                      <td className="py-2 pr-4">{bits == null ? "—" : bits.toString(2).padStart(2, "0")}</td>
                       <td className="py-2 pr-4">
-                        <Badge variant={j?.home_switch ? "warning" : "outline"}>
-                          {j?.home_switch ? "PRESSED" : "OPEN"}
+                        <Badge variant={home ? "warning" : "outline"}>
+                          {home == null ? "—" : home ? "PRESSED" : "OPEN"}
                         </Badge>
                       </td>
                       <td className="py-2">
-                        <Badge variant={j?.enc_fault ? "destructive" : "success"}>
-                          {j?.enc_fault ? "FAULT" : "OK"}
+                        <Badge variant={fault == null ? "outline" : fault ? "destructive" : "success"}>
+                          {fault == null ? "—" : fault ? "FAULT" : "OK"}
                         </Badge>
                       </td>
                     </tr>
@@ -283,6 +291,12 @@ export function TelemetryTab({ snapshot, history, onError, onInfo }: TelemetryTa
               </tbody>
             </table>
           </div>
+          {pi && (
+            <p className="mt-3 text-sm">
+              Gripper home: {pi.home_switches.GRIPPER ? "PRESSED" : "OPEN"} · External E-stop: {pi.ext_estop_asserted ? "ASSERTED" : "RELEASED"}
+            </p>
+          )}
+          {snapshot?.pi5_input_error && <p role="alert" className="mt-3 text-sm">Pi GPIO read failed: {snapshot.pi5_input_error}</p>}
         </CardContent>
       </Card>
     </div>
