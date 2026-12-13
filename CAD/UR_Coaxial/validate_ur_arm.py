@@ -6,7 +6,7 @@ Validates:
   Gate 3: Full Recursive Static Interference (0.0 mm^3 across ALL nested STEP/sub-occurrence solid bodies)
   Gate 4: Full-Envelope Kinematic Pose Sweep (J1 -180..+180 deg, J2 -90..+90 deg + combined poses,
           verifying real occurrence movement and 0.0 mm^3 recursive interference)
-  Gate 5: Real Cross-Section & Isometric Evidence Capture (.armothy-runtime/ur_validation_*.png)
+  Gate 5: Real Cross-Section & Isometric Evidence Capture (.armothy-runtime/validation/ur_validation_*.png)
 """
 from __future__ import annotations
 
@@ -17,7 +17,8 @@ import adsk.core
 import adsk.fusion
 
 P1S_LIMIT_MM = 256.0
-RUNTIME_DIR = Path("/Users/ryanoboyle/armothy-v2/.armothy-runtime")
+RUNTIME_DIR = Path(__file__).resolve().parents[2] / ".armothy-runtime" / "validation"
+RUNTIME_DIR.mkdir(parents=True, exist_ok=True)
 REPORT_PATH = RUNTIME_DIR / "ur_validation_report.json"
 
 
