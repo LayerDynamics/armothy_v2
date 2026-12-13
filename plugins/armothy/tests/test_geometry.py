@@ -1,4 +1,5 @@
 import types
+import json
 import tempfile
 from pathlib import Path
 import unittest
@@ -10,6 +11,25 @@ from contracts import BY_NAME
 
 
 class GeometryContractTests(unittest.TestCase):
+    def test_surface_reference_does_not_request_undefined_volume(self):
+        class Surface:
+            assemblyContext=None
+            revisionId='surface-revision'
+            isSolid=False
+            isValid=True
+            isVisible=True
+            area=1.0
+            faces=edges=lumps=types.SimpleNamespace(count=1)
+            @property
+            def volume(self):
+                raise RuntimeError('ASMInterface::getEntityVolume')
+        with patch.object(geometry,'box_mm',return_value=[0,0,0,10,10,0]), \
+             patch.object(geometry,'identity',return_value={'name':'surface reference'}):
+            record=geometry.body_record(Surface())
+        self.assertIsNone(record['volume_mm3'])
+        self.assertFalse(record['solid'])
+        self.assertEqual(record['area_mm2'],100)
+
     def test_engineering_datum_uses_actual_occurrence_axes(self):
         import math
         angle=math.radians(30)
@@ -103,5 +123,46 @@ class GeometryContractTests(unittest.TestCase):
         self.assertEqual(joint.jointMotion.rotationValue,0)
         self.assertEqual(result['motion_failures'][0]['reason'],'angle changed without output occurrence movement')
         self.assertFalse(result['continuous_collision_proof'])
+
+    def test_ignored_proxy_drive_uses_definition_and_observes_output_movement(self):
+        class Collection:
+            def __init__(self,values):self.values=values;self.count=len(values)
+            def item(self,index):return self.values[index]
+        transform=[1,0,0,0,0,1,0,0,0,0,1,0,0,0,0,1]
+        state={'angle':0.0}
+        class NativeMotion:
+            jointType=1
+            @property
+            def rotationValue(self):return state['angle']
+            @rotationValue.setter
+            def rotationValue(self,value):
+                state['angle']=value;transform[3]=value
+        class ProxyMotion(NativeMotion):
+            @NativeMotion.rotationValue.setter
+            def rotationValue(self,value):pass
+        occurrence=types.SimpleNamespace(fullPathName='moving-output',
+            transform2=types.SimpleNamespace(asArray=lambda:list(transform)))
+        native=types.SimpleNamespace(jointMotion=NativeMotion())
+        joint=types.SimpleNamespace(jointMotion=ProxyMotion(),nativeObject=native,
+            isValid=True,isSuppressed=False,name='nested gripper',occurrenceOne=occurrence,
+            objectType='adsk::fusion::AsBuiltJoint',entityToken='joint')
+        component=types.SimpleNamespace(joints=Collection([joint]),asBuiltJoints=Collection([]),
+            motionLinks=Collection([]),allOccurrences=Collection([occurrence]))
+        joint.parentComponent=component
+        def recompute():
+            native.jointMotion.rotationValue=0;return True
+        design=types.SimpleNamespace(rootComponent=component,allComponents=Collection([component]),
+            findEntityByToken=lambda token:[joint],computeAll=recompute)
+        core=types.SimpleNamespace(Application=types.SimpleNamespace(get=lambda:object()))
+        adsk=types.ModuleType('adsk');adsk.core=core
+        with tempfile.TemporaryDirectory() as directory,patch.dict('sys.modules',{'adsk':adsk,'adsk.core':core}):
+            result=geometry.check_motion(design,{'poses':[[{'joint':{'entity_token':'joint'},'angle_deg':10}]],
+                'scope':{'root_component':True}},Path(directory))
+            samples=json.loads((Path(directory)/'samples.json').read_text())
+        self.assertEqual(result['motion_failures'],[])
+        self.assertEqual(samples['samples'][0]['moved_occurrences'],['moving-output'])
+        self.assertAlmostEqual(samples['samples'][0]['targets'][0]['observed_deg'],10)
+        self.assertAlmostEqual(state['angle'],0)
+        self.assertEqual(transform[3],0)
 
 if __name__=='__main__':unittest.main()

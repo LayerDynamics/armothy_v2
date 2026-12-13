@@ -283,6 +283,9 @@ def qualify_async(args,done,failed):
 
 
 def execute(args):
+    if args['action']=='export_simulation':
+        from simulation_export import export_simulation
+        return export_simulation(args)
     import adsk.core
     names=args.get('names',[])
     allowed=set(REPOSITORIES)|{entry['name'] for entry in native_entries()}|{'J2-608-cheek','J2-hub-core','J2-608-hardware','J2-intermediate-lip-repair','J2-intermediate-shaft'}

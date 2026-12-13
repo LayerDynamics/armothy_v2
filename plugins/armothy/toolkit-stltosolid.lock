@@ -1,4 +1,4 @@
-# Resolved Apple Silicon Python 3.12 toolkit dependencies; application source is staged from its pinned submodule.
+# Resolved Apple Silicon Python 3.12 opt-in stlToSolid dependencies (aligned with .armothy-runtime/venv numpy/PyYAML; upstream stlToSolid requires mcp>=2.3,<3).
 aiohappyeyeballs==2.7.1
 aiohttp==3.14.5
 aiosignal==1.4.0
@@ -37,7 +37,7 @@ multimethod==1.12
 networkx==3.7
 nlopt==2.11.0
 numba==0.68.1
-numpy==2.5.5
+numpy==2.2.6
 opentelemetry-api==1.45.2
 packaging==26.4
 pillow==13.0.0
@@ -49,7 +49,7 @@ PyJWT==2.15.1
 pyparsing==3.3.3
 python-dateutil==4.0.0
 python-multipart==0.0.34
-PyYAML==6.0.4
+PyYAML==6.0.3
 referencing==0.37.0
 rpds-py==2026.9.1
 rtree==1.4.1

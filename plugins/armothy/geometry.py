@@ -142,7 +142,7 @@ def body_record(body, topology=False):
     record=dict(identity(body), revision=body.revisionId, solid=body.isSolid,
         api_entity_valid=body.isValid,
         bounds_mm=bounds, dimensions_mm=[bounds[i+3]-bounds[i] for i in range(3)],
-        volume_mm3=body.volume*1000, area_mm2=body.area*100,
+        volume_mm3=body.volume*1000 if body.isSolid else None, area_mm2=body.area*100,
         face_count=body.faces.count,edge_count=body.edges.count,lump_count=body.lumps.count,
         transform=context.transform2.asArray() if context else None,
         transform_translation_units='cm', visible=body.isVisible)
@@ -390,6 +390,7 @@ def capture(design,args,out):
     occurrences=items(design.rootComponent.allOccurrences)
     visibility=[(o,o.isLightBulbOn) for o in occurrences]
     existing_sections=[(s,s.isLightBulbOn) for s in items(design.analyses.sectionAnalyses)]
+    analysis_folder_visible=design.analyses.isLightBulbOn
     joint_visibility=[(c,c.isJointsFolderLightBulbOn) for c in items(design.allComponents)]
     body_visibility=[(b,b.isLightBulbOn) for b in bodies]
     folder_visibility=[(c,c.isBodiesFolderLightBulbOn) for c in items(design.allComponents)]
@@ -422,6 +423,9 @@ def capture(design,args,out):
             section=None
             if 'section' in view:
                 spec=view['section'];root=design.rootComponent
+                # A section's own light bulb does not override a hidden
+                # Analyses folder. Otherwise captures silently show no cut.
+                design.analyses.isLightBulbOn=True
                 plane={'x':root.yZConstructionPlane,'y':root.xZConstructionPlane,'z':root.xYConstructionPlane}[spec['axis']]
                 # xZ plane's native normal is not assumed to be +Y. The user
                 # offset is a world coordinate; use the native plane normal.
@@ -429,6 +433,8 @@ def capture(design,args,out):
                 section=design.analyses.sectionAnalyses.add(design.analyses.sectionAnalyses.createInput(plane,spec['offset_mm']/10/sign))
                 if not section:raise RuntimeError('Native section creation failed')
                 sections.append(section);section.isLightBulbOn=True
+                if not section.isVisible:
+                    raise RuntimeError('Requested native section is not visible')
             camera=adsk.core.Camera.create()
             camera.cameraType=adsk.core.CameraTypes.OrthographicCameraType
             direction_xyz,up_xyz=orientations[view['orientation']]
@@ -483,6 +489,7 @@ def capture(design,args,out):
             if occurrence.isValid and occurrence.isLightBulbOn!=visible:occurrence.isLightBulbOn=visible
         for s,visible in existing_sections:
             if s.isValid and s.isLightBulbOn!=visible:s.isLightBulbOn=visible
+        design.analyses.isLightBulbOn=analysis_folder_visible
         for c,visible in joint_visibility:
             if c.isValid and c.isJointsFolderLightBulbOn!=visible:c.isJointsFolderLightBulbOn=visible
         for b,visible in body_visibility:
@@ -576,11 +583,14 @@ def check_motion(design,args,out,progress=None):
                     originals.append((joint,joint.jointMotion.rotationValue))
         for link in items(c.motionLinks):
             if link.isSuppressed:continue
-            one=design.unitsManager.evaluateExpression(link.valueOne.expression,'rad')
-            two=design.unitsManager.evaluateExpression(link.valueTwo.expression,'rad')
+            unit_one = 'rad' if int(link.jointOne.jointMotion.jointType) == 1 else 'cm'
+            unit_two = 'rad' if int(link.jointTwo.jointMotion.jointType) == 1 else 'cm'
+            one=design.unitsManager.evaluateExpression(link.valueOne.expression,unit_one)
+            two=design.unitsManager.evaluateExpression(link.valueTwo.expression,unit_two)
             if abs(one)<1e-12:raise ValueError('Motion link has zero driving range')
-            links.append((link,link.jointOne.jointMotion.rotationValue,link.jointTwo.jointMotion.rotationValue,
-                two/one*(-1 if link.isReversed else 1)))
+            coordinate = lambda joint: (joint.jointMotion.rotationValue if int(joint.jointMotion.jointType) == 1 else joint.jointMotion.slideValue)
+            links.append((link,coordinate(link.jointOne),coordinate(link.jointTwo),
+                two/one*(-1 if link.isReversed else 1),unit_one,unit_two))
     for pose in args['poses']:
         for target in pose:
             joint=resolve(design,target['joint'])
@@ -610,7 +620,11 @@ def check_motion(design,args,out,progress=None):
                 joint=resolve(design,target['joint'])
                 datum=target.get('datum');requested=target['angle_deg']
                 coordinate=requested if datum is None else math.degrees(joint.jointMotion.rotationValue)+wrapped_degrees(requested-occurrence_axis_angle(joint,datum))
-                joint.jointMotion.rotationValue=math.radians(coordinate)
+                # Nested-joint proxy setters can silently leave the assembly
+                # stationary. Drive the definition, retain its placed proxy
+                # for world-frame movement and motion-link readback.
+                driver=(getattr(joint,'nativeObject',None) or joint) if args.get('drive_native_definition',True) else joint
+                driver.jointMotion.rotationValue=math.radians(coordinate)
                 targets.append((joint,coordinate,requested,datum))
             import adsk
             if hasattr(adsk,'doEvents'):adsk.doEvents()
@@ -636,13 +650,25 @@ def check_motion(design,args,out,progress=None):
                     if transform_difference(base,output.transform2.asArray())<1e-7:
                         failed.append({'pose':index,'joint':joint.name,'reason':'angle changed without output occurrence movement'})
             row['motion_links']=[]
-            for link,start_one,start_two,ratio in links:
-                delta_one=link.jointOne.jointMotion.rotationValue-start_one
-                delta_two=link.jointTwo.jointMotion.rotationValue-start_two
-                error_deg=math.degrees(delta_two-ratio*delta_one)
+            for link,start_one,start_two,ratio,unit_one,unit_two in links:
+                coordinate = lambda joint: (joint.jointMotion.rotationValue if int(joint.jointMotion.jointType) == 1 else joint.jointMotion.slideValue)
+                delta_one=coordinate(link.jointOne)-start_one
+                delta_two=coordinate(link.jointTwo)-start_two
+                error_deg=math.degrees(delta_two-ratio*delta_one) if unit_two == 'rad' else (delta_two-ratio*delta_one)*10
                 row['motion_links'].append({'name':link.name,'expected_output_per_input':ratio,
-                    'input_delta_deg':math.degrees(delta_one),'output_delta_deg':math.degrees(delta_two),'error_deg':error_deg})
+                    'input_delta':delta_one,'output_delta':delta_two,'input_unit':unit_one,'output_unit':unit_two,
+                    'error':error_deg,'error_unit':'deg' if unit_two == 'rad' else 'mm'})
+                if unit_one == unit_two == 'rad':
+                    row['motion_links'][-1].update(input_delta_deg=math.degrees(delta_one),
+                        output_delta_deg=math.degrees(delta_two),error_deg=error_deg)
                 if abs(error_deg)>1e-5:failed.append({'pose':index,'link':link.name,'reason':'motion-link ratio or direction mismatch','error_deg':error_deg})
+            if args.get('frame_occurrence_tokens'):
+                row['world_frames']=[]
+                for token_ in args['frame_occurrence_tokens']:
+                    occurrence=resolve(design,{'entity_token':token_})
+                    if occurrence.objectType!='adsk::fusion::Occurrence':raise ValueError('Frame witness requires an occurrence')
+                    row['world_frames'].append({'occurrence':identity(occurrence),
+                        'matrix_cm':list(occurrence.transform2.asArray())})
             row['measured_joint_rotations']=[]
             for joint,start,frame in joint_before:
                 if frame is None:continue
@@ -707,7 +733,8 @@ def check_motion(design,args,out,progress=None):
             # Drive only requested outputs back first; linked motor coordinates
             # follow the solver. Verify every revolute angle and occurrence.
             for joint in reversed(driven):
-                joint.jointMotion.rotationValue=next(v for j,v in originals if j==joint)
+                driver=(getattr(joint,'nativeObject',None) or joint) if args.get('drive_native_definition',True) else joint
+                driver.jointMotion.rotationValue=next(v for j,v in originals if j==joint)
             if not design.computeAll():raise RuntimeError('Recompute failed while restoring motion')
             angle_errors=[j.name for j,v in originals if abs(j.jointMotion.rotationValue-v)>1e-7]
             transform_errors=[o.fullPathName for o,t in original if transform_difference(t,o.transform2.asArray())>1e-6]
@@ -734,5 +761,25 @@ def execute(name,args,design,out,progress=None):
     elif name=='fusion_measure_geometry':result={'measurements':measure(design,args['measurements'],args['scope'])}
     elif name=='fusion_check_interference':result=interference(design,scoped_bodies(design,args['scope'],args.get('include_hidden',False)),args)
     elif name=='fusion_check_motion':result=check_motion(design,args,out,progress)
+    elif name=='fusion_trial_compact_placement':
+        import importlib.util
+        from policy import ROOT
+        spec=importlib.util.spec_from_file_location('armothy_fold_clearance',ROOT/'CAD/UR_Coaxial/fold_clearance_native.py')
+        module=importlib.util.module_from_spec(spec);spec.loader.exec_module(module)
+        result=module.place_compact_native(design,[resolve(design,{'entity_token':t}) for t in args['occurrence_tokens']])
+    elif name=='fusion_trial_j5_service':
+        import importlib.util,sys
+        from policy import ROOT
+        folder=ROOT/'CAD/UR_Coaxial'
+        if str(folder) not in sys.path:sys.path.insert(0,str(folder))
+        spec=importlib.util.spec_from_file_location('armothy_j5_service',folder/'j5_service_native.py')
+        module=importlib.util.module_from_spec(spec);spec.loader.exec_module(module)
+        result=module.preview(design,args,out)
+    elif name=='fusion_trial_compact_wrist':
+        import importlib.util
+        from policy import ROOT
+        spec=importlib.util.spec_from_file_location('armothy_fold_clearance',ROOT/'CAD/UR_Coaxial/fold_clearance_native.py')
+        module=importlib.util.module_from_spec(spec);spec.loader.exec_module(module)
+        result=module.preview_compact_wrist(design,args,out)
     else:raise ValueError('Unsupported geometry operation')
     return result

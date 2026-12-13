@@ -19,6 +19,7 @@ import argparse
 import json
 import shutil
 import subprocess
+import sys
 from collections import deque
 from pathlib import Path
 
@@ -26,7 +27,8 @@ import numpy as np
 from PIL import Image
 
 REPO_ROOT = Path(__file__).resolve().parents[1]
-PYTHON = REPO_ROOT / ".armothy-runtime" / "venv" / "bin" / "python"
+_VENV_PY = REPO_ROOT / ".armothy-runtime" / "venv" / "bin" / "python"
+PYTHON = _VENV_PY if _VENV_PY.exists() else Path(sys.executable)
 CALL_PY = REPO_ROOT / "plugins" / "armothy" / "call.py"
 PCB_MEDIA_SCRIPT = REPO_ROOT / "tools" / "pcb" / "rebuild_pcb_media.py"
 PCB_PREVIEWS = REPO_ROOT / ".armothy-runtime" / "pcb-previews"
@@ -82,6 +84,53 @@ def _find_ffmpeg() -> str:
     raise FileNotFoundError("ffmpeg not found")
 
 
+def _crop_frame_sequence(frame_dir: Path, pad_frac: float = 0.04, max_dim: int = 900, tol: int = 14) -> None:
+    """Uniformly crop all frames to the union bounding box of non-background pixels so the robot fills the frame."""
+    frames = sorted(frame_dir.glob("frame_*.png"))
+    if not frames:
+        return
+    first = np.array(Image.open(frames[0]).convert("RGB"), dtype=np.int16)
+    h, w, _ = first.shape
+    corners = np.array([first[0, 0], first[0, w - 1], first[h - 1, 0], first[h - 1, w - 1]])
+    bg = np.median(corners, axis=0)
+
+    x0, y0, x1, y1 = w, h, 0, 0
+    for fp in frames:
+        arr = np.array(Image.open(fp).convert("RGB"), dtype=np.int16)
+        mask = np.max(np.abs(arr - bg), axis=2) > tol
+        ys, xs = np.nonzero(mask)
+        if xs.size:
+            x0 = min(x0, int(xs.min()))
+            x1 = max(x1, int(xs.max()))
+            y0 = min(y0, int(ys.min()))
+            y1 = max(y1, int(ys.max()))
+    if x1 <= x0 or y1 <= y0:
+        return
+
+    bw, bh = x1 - x0 + 1, y1 - y0 + 1
+    pad = int(round(max(bw, bh) * pad_frac))
+    cx0 = max(0, x0 - pad)
+    cy0 = max(0, y0 - pad)
+    cx1 = min(w, x1 + 1 + pad)
+    cy1 = min(h, y1 + 1 + pad)
+    # Keep even dimensions for clean video/gif encoding
+    cw = (cx1 - cx0) & ~1
+    ch = (cy1 - cy0) & ~1
+    cx1 = cx0 + cw
+    cy1 = cy0 + ch
+
+    scale = min(1.0, max_dim / max(cw, ch))
+    out_w = max(2, int(round(cw * scale)) & ~1)
+    out_h = max(2, int(round(ch * scale)) & ~1)
+
+    for fp in frames:
+        im = Image.open(fp).convert("RGB").crop((cx0, cy0, cx1, cy1))
+        if (out_w, out_h) != (cw, ch):
+            im = im.resize((out_w, out_h), Image.Resampling.LANCZOS)
+        im.save(fp)
+    print(f"[CROP] {frame_dir.name}: ({w}x{h}) -> crop ({cw}x{ch}) -> {out_w}x{out_h}")
+
+
 def _encode_gif(frame_dir: Path, gif_out: Path, fps: float = 15.0) -> None:
     ffmpeg = _find_ffmpeg()
     pal = frame_dir / "_palette.png"
@@ -110,8 +159,9 @@ def _encode_gif(frame_dir: Path, gif_out: Path, fps: float = 15.0) -> None:
 
 
 def main() -> int:
-    ap = argparse.ArgumentParser(description="Clean previous generated media in Docs/media/ and rebuild latest Fusion renders & GIFs.")
-    ap.add_argument("--out-dir", type=Path, default=DOCS_MEDIA_DIR, help="Output directory (default: Docs/media/)")
+    ap = argparse.ArgumentParser(description="Clean previous generated media in staging (or Docs/media/ with --apply-to-docs) and rebuild latest Fusion renders & GIFs.")
+    ap.add_argument("--out-dir", type=Path, default=STAGING_DIR, help="Output directory (default: .armothy-runtime/docs-media-staging/)")
+    ap.add_argument("--apply-to-docs", action="store_true", help="Write directly to Docs/media/ (only use once Docs/ freeze is lifted)")
     ap.add_argument("--with-pcb", action="store_true", help="Also rebuild and include latest Carrier PCB 3D stills + spinning GIF")
     ap.add_argument("--with-gifs", action="store_true", help="Also capture 6-DOF wave & gripper motion GIFs from Fusion")
     ap.add_argument("--gif-frames", type=int, default=36, help="Frames per motion GIF loop (default: 36)")
@@ -119,7 +169,7 @@ def main() -> int:
     ap.add_argument("--fps", type=float, default=19.2, help="PCB spinning GIF framerate when --with-pcb is set (default: 19.2)")
     args = ap.parse_args()
 
-    out_dir = args.out_dir.resolve()
+    out_dir = (DOCS_MEDIA_DIR if args.apply_to_docs else args.out_dir).resolve()
     out_dir.mkdir(parents=True, exist_ok=True)
 
     print(f"[FUSION] Rendering fresh 6-DOF views into {out_dir}...")
@@ -160,6 +210,8 @@ def main() -> int:
                 cwd=str(REPO_ROOT),
                 check=True,
             )
+            _crop_frame_sequence(tmp_frames / "wave", pad_frac=0.04, max_dim=900)
+            _crop_frame_sequence(tmp_frames / "gripper", pad_frac=0.04, max_dim=800)
             _encode_gif(tmp_frames / "wave", out_dir / "armothy-6dof-wave.gif", fps=args.gif_fps)
             _encode_gif(tmp_frames / "gripper", out_dir / "armothy-gripper-cycle.gif", fps=args.gif_fps)
         finally:

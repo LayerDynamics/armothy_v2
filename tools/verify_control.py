@@ -10,6 +10,7 @@ import py_compile
 import subprocess
 import sys
 import time
+import uuid
 import xml.etree.ElementTree as ET
 
 REPO_ROOT = Path(__file__).resolve().parents[1]
@@ -32,6 +33,7 @@ def run_step(name: str, cmd: list[str], cwd: Path, env: dict[str, str] | None = 
         "duration_s": dt,
         "exit_code": proc.returncode,
         "summary": " | ".join(tail),
+        **({"output": proc.stdout + proc.stderr} if proc.returncode else {}),
     }
 
 
@@ -44,8 +46,11 @@ def check_xml_and_syntax() -> dict:
     ]
     xml_files = [
         control / "ros2/armothy_bringup/package.xml",
-        control / "ros2/armothy_bringup/urdf/armothy_j1_j2.urdf.xacro",
-        control / "ros2/armothy_bringup/sim/armothy_j1_j2.xml",
+        control / "ros2/armothy_bringup/archive/armothy_j1_j2.urdf.xacro",
+        control / "ros2/armothy_bringup/urdf/armothy_ur_coaxial_6dof.urdf.xacro",
+        control / "ros2/armothy_bringup/archive/armothy_j1_j2.xml",
+        control / "ros2/armothy_bringup/sim/armothy_ur_coaxial_6dof.xml",
+        control / "ros2/armothy_bringup/sim/armothy_workbench.xml",
     ]
     try:
         for pf in py_files:
@@ -69,13 +74,31 @@ def check_xml_and_syntax() -> dict:
         }
 
 
+def check_pcb_geometry() -> dict:
+    evidence = Path.home() / '.codex/artifacts/armothy/geometry-toolkit/control-tests' / uuid.uuid4().hex
+    evidence.parent.mkdir(parents=True, exist_ok=True)
+    return run_step('current_pcb_geometry',
+        [PY, '-B', '-m', 'pytest', '-p', 'no:cacheprovider', '--basetemp', str(evidence),
+         'Control/sim/test_pcb_geometry.py', 'Control/sim/test_pcb_provenance.py',
+         'Control/sim/test_oh4_rgb.py', 'Control/sim/test_h4_place.py', '-q', '--tb=short'],
+        cwd=REPO_ROOT)
+
+
 def main() -> int:
     ap = argparse.ArgumentParser(description="Verify all Armothy control, sim, ROS 2, and web portal checks")
     ap.add_argument("--skip-frontend", action="store_true")
     ap.add_argument("--json", action="store_true", dest="as_json")
+    ap.add_argument('--only-geometry', action='store_true', help='Run the same current-PCB stage used by full verification')
     args = ap.parse_args()
 
-    results = [
+    results = [check_pcb_geometry()]
+    if not args.only_geometry:
+        results.extend([
+        run_step(
+            "esp32_firmware_build",
+            [PY, "-m", "platformio", "run", "--environment", "esp32dev"],
+            cwd=REPO_ROOT / "Control" / "esp32",
+        ),
         run_step(
             "firmware_unit_tests",
             [PY, "-m", "unittest", "discover", "-s", "tests", "-v"],
@@ -92,9 +115,9 @@ def main() -> int:
             cwd=REPO_ROOT,
         ),
         check_xml_and_syntax(),
-    ]
+        ])
 
-    if not args.skip_frontend:
+    if not args.skip_frontend and not args.only_geometry:
         fe_dir = REPO_ROOT / "Control" / "web-portal" / "frontend"
         path_env = {"PATH": f"/opt/homebrew/bin:{os.environ.get('PATH', '')}"}
         results.append(run_step("frontend_tsc_vite_build", ["npm", "run", "build"], cwd=fe_dir, env=path_env))
@@ -106,6 +129,8 @@ def main() -> int:
         for r in results:
             tag = "PASS" if r["ok"] else "FAIL"
             print(f"[{tag}] {r['name']:26s} ({r['duration_s']:5.2f}s)  {r['summary']}")
+            if r.get("output"):
+                print(r["output"].rstrip())
         print(f"\nOverall: {'ALL PASSED' if all_ok else 'FAILED'}")
     return 0 if all_ok else 1
 

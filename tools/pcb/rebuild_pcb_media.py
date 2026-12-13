@@ -73,15 +73,48 @@ def run_erc_and_drc() -> None:
     )
     erc = json.loads(erc_json.read_text())
     drc = json.loads(drc_json.read_text())
-    erc_errs = sum(len([v for v in s.get("violations", []) if v.get("severity") == "error"]) for s in erc.get("sheets", []))
-    drc_errs = len([v for v in drc.get("violations", []) if v.get("severity") == "error"])
-    drc_unconn = len(drc.get("unconnected_items", []))
-    print(f"[ERC/DRC] ERC errors={erc_errs} | DRC errors={drc_errs}, unconnected={drc_unconn}")
-    if erc_errs > 0 or drc_errs > 0 or drc_unconn > 0:
-        raise RuntimeError(f"ERC/DRC failed (erc_errs={erc_errs}, drc_errs={drc_errs}, unconnected={drc_unconn})")
+    erc_all = [v for s in erc.get("sheets", []) for v in s.get("violations", [])]
+    erc_errs = [v for v in erc_all if v.get("severity") == "error"]
+    erc_warns = [v for v in erc_all if v.get("severity") == "warning"]
+    drc_all = drc.get("violations", [])
+    drc_errs = [v for v in drc_all if v.get("severity") == "error"]
+    drc_warns = [v for v in drc_all if v.get("severity") == "warning"]
+    drc_unconn = drc.get("unconnected_items", [])
+    print(
+        f"[ERC/DRC] ERC: {len(erc_errs)} errors, {len(erc_warns)} warnings | "
+        f"DRC: {len(drc_errs)} errors, {len(drc_warns)} warnings, {len(drc_unconn)} unconnected"
+    )
+    if erc_warns:
+        counts: dict[str, int] = {}
+        for v in erc_warns:
+            t = v.get("type", "unknown")
+            counts[t] = counts.get(t, 0) + 1
+        print("[ERC] Warnings summary:", ", ".join(f"{k}={v}" for k, v in sorted(counts.items())))
+    if drc_warns:
+        counts = {}
+        for v in drc_warns:
+            t = v.get("type", "unknown")
+            counts[t] = counts.get(t, 0) + 1
+        print("[DRC] Warnings summary:", ", ".join(f"{k}={v}" for k, v in sorted(counts.items())))
+        for v in drc_warns:
+            items = ", ".join(i.get("description", "") for i in v.get("items", []))
+            print(f"  - [{v.get('severity')}] {v.get('type')}: {v.get('description')} ({items})")
+    if erc_errs or drc_errs or drc_unconn:
+        raise RuntimeError(
+            f"ERC/DRC failed (erc_errs={len(erc_errs)}, drc_errs={len(drc_errs)}, unconnected={len(drc_unconn)})"
+        )
 
 
 def export_step_and_gerbers() -> None:
+    # Refuse stale placement data before deleting/replacing any fabrication outputs.
+    # Use the actual board and BOM associated with this export, not generator defaults.
+    subprocess.run(
+        [sys.executable, "-B", str(REPO_ROOT / "tools/pcb/generate_jlcpcb_cpl.py"),
+         "--pcb", str(PCB_PATH),
+         "--bom", str(FAB_DIR / "armothy_carrier_jlcpcb_bom.csv"),
+         "--cpl", str(FAB_DIR / "armothy_carrier_jlcpcb_cpl.csv"), "--check"],
+        check=True,
+    )
     FAB_DIR.mkdir(parents=True, exist_ok=True)
     step_out = FAB_DIR / "armothy_carrier.step"
     gerber_dir = FAB_DIR / "gerbers"

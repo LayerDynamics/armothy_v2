@@ -1,5 +1,7 @@
 """Slice staged Fusion meshes with Orca CLI and record exact input hashes.
 
+STEP manifests use Fusion-generated slicing meshes tied to native STEP hashes.
+Run release_package.py prepare and CAD/fusion_release.py first.
 The three JSON profiles must be approved P1S machine/process/filament profiles.
 Outputs remain in .armothy-runtime until release_package.py finalizes them.
 """
@@ -109,10 +111,38 @@ def main():
         machine = json.loads(args.machine.read_text())
         if "P1S" not in str(machine.get("printer_model", "")) and "P1S" not in str(machine.get("name", "")):
             raise RuntimeError("Machine profile does not identify a Bambu P1S")
+    is_step = 'step_by_part' in manifest
+    if is_step and (fusion.get('schema') != 'step' or fusion.get('reopened') is not True
+                    or fusion.get('motion_verified') is not True
+                    or fusion.get('lineage') != 'urn:adsk.wipprod:dm.lineage:tXvFzZ6FQ9S5XOHQdrGMWA'):
+        raise RuntimeError('Run release_package.py prepare and native CAD/fusion_release.py for STEP slicing meshes')
+    if is_step and set(fusion.get('parts', {})) != {Path(row['file']).name for row in manifest['step_by_part'].values()}:
+        raise RuntimeError('Native receipt must cover exactly the current STEP parts')
+    (STAGE / 'orca_slice_receipt.json').unlink(missing_ok=True)
     jobs = {}
     for group in manifest["groups"]:
-        inputs = [manifest["stl_by_part"][part] for part in group["parts"]]
-        meshes = {row["file"]: fusion["parts"][row["file"]]["mesh_sha256"] for row in inputs}
+        group = dict(group)
+        group.setdefault('file', group.get('plate_group', '') + '.3mf')
+        rows = manifest['step_by_part' if is_step else 'stl_by_part']
+        inputs = []
+        steps = {}
+        for part in group['parts']:
+            row = rows[part]
+            name = Path(row['file']).name
+            proof = fusion['parts'][name]
+            if proof.get('version_id') != fusion.get('version_id'):
+                raise RuntimeError('Slicing mesh source version differs: ' + name)
+            if is_step:
+                if digest(STAGE / name) != proof['step_sha256']:
+                    raise RuntimeError('Staged STEP changed: ' + name)
+                steps[name] = proof['step_sha256']
+                mesh_name = proof['mesh_file']
+                if Path(mesh_name).name != mesh_name or not mesh_name.endswith('.stl'):
+                    raise RuntimeError('Invalid native slicing mesh filename')
+            else:
+                mesh_name = name
+            inputs.append({**row, 'file': mesh_name, 'mesh_sha256': proof['mesh_sha256']})
+        meshes = {row['file']: row['mesh_sha256'] for row in inputs}
         for name, expected in meshes.items():
             if digest(STAGE / name) != expected:
                 raise RuntimeError("Staged mesh changed: " + name)
@@ -120,6 +150,7 @@ def main():
         output = within_repo(STAGE / group["file"])
         if output.parent != STAGE:
             raise RuntimeError('Orca output must remain directly in the release stage')
+        output.unlink(missing_ok=True)
         profile_args=[]
         if args.current_profiles:
             seeds=within_repo(WORK/'profile-seeds');seeds.mkdir(exist_ok=True)
@@ -151,7 +182,8 @@ def main():
             if not gcode or not any(b"; FEATURE: Brim" in archive.read(name) for name in gcode):
                 raise RuntimeError(output.name + ": missing sliced brim toolpath")
         jobs[group["file"]] = {"sha256": digest(output), "version_id": fusion["version_id"],
-                               "input_meshes": meshes, "sliced": True,
+                               "input_meshes": meshes, "input_steps": steps,
+                               "version_number": fusion.get("version_number"), "sliced": True,
                                "embedded_gcode_plates": len(gcode), "profiles": profiles,
                                "log": str(log)}
         print("Sliced", group["file"], "from", len(models), "Fusion mesh instances", flush=True)

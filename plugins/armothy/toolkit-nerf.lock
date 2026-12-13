@@ -1,4 +1,4 @@
-# Resolved Apple Silicon Python 3.12 toolkit dependencies; application source is staged from its pinned submodule.
+# Resolved Apple Silicon Python 3.12 opt-in 360FusionNeRF dependencies (aligned with .armothy-runtime/venv numpy/PyYAML).
 absl-py==2.5.1
 annotated-types==0.8.0
 anyio==4.16.0
@@ -41,7 +41,7 @@ matplotlib==3.11.2
 mpmath==1.3.0
 msgpack==1.2.4
 networkx==3.7
-numpy==2.5.5
+numpy==2.2.6
 opencv-python==5.1.0.95
 opentelemetry-api==1.45.2
 opentelemetry-exporter-otlp-proto-common==1.45.2
@@ -57,7 +57,7 @@ pydantic_core==2.50.5
 pyparsing==3.3.3
 PySocks==1.7.1
 python-dateutil==4.0.0
-PyYAML==6.0.4
+PyYAML==6.0.3
 ray==2.60.1
 referencing==0.37.0
 regex==2026.11.25

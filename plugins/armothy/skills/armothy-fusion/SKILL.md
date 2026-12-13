@@ -45,8 +45,8 @@ The bootstrap retains the script that owns native event handlers, including afte
 ## Deliverable evidence
 
 - Mechanism/CAD: native geometry and assembly behavior; check fastener engagement, retained parts, moving clearances, and assembly/service access when affected.
-- Manufacturing: the existing native release workflow in `CAD/fusion_release.py`, `tools/release_package.py`, and `tools/slice_current.py`; current STL + Orca + manifest must agree. Inspect orientation/supports in Orca. `tools/check_current.py` must pass before claiming package readiness.
-- User-owned slicing: if the user says they will slice, stop automated Orca work and continue native CAD/STL work. Publish verified native inputs with `tools/release_package.py install-stls`; preserve Orca files and the explicit `awaiting_user_slicing` state. Provide `Print/STL/` immediately. Do not represent that intermediate state as a completed sliced release.
+- Manufacturing: the existing native release workflow in `CAD/fusion_release.py`, `tools/release_package.py`, and `tools/slice_current.py`; current STEP + Orca + manifest must agree. Inspect orientation/supports in Orca. `tools/check_current.py` must pass before claiming package readiness.
+- User-owned slicing: if the user says they will slice, stop automated Orca work and continue native CAD/STEP work. Publish verified native inputs with `tools/release_package.py install-steps`; preserve Orca files and the explicit `awaiting_user_slicing` state. Provide the mapped files under `CAD/UR_Coaxial/parts/` immediately. Do not represent that intermediate state as a completed sliced release.
 - Electronics/control: verify actual pin mappings, supply/driver/sensor interfaces, firmware behavior, and commanded motion as relevant. Compilation establishes only software buildability.
 - Physical: distinguish measured observations from CAD calculations and assumptions. Do not claim fit, load capacity, backlash, or successful motor/sensor operation without the corresponding measurement or observation.
 

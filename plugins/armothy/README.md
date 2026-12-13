@@ -209,8 +209,8 @@ insertion directions and fastening. Fly-in animation does not test collisions.
 The native print release still requires saved/reopened provenance and every
 current mesh/job. `tools/slice_current.py --current-profiles` preserves each
 existing Orca project's exact machine/process/material settings while replacing
-all geometry with the staged native STL inputs and removing old toolpaths. Its
-receipt records every mesh hash and profile source. Explicit profile arguments
+all geometry with the staged Fusion-generated meshes tied to STEP hashes and removing old toolpaths. Its
+receipt records every STEP and mesh hash and profile source. Explicit profile arguments
 remain supported. Automatic orientation is a candidate: inspect and correct
 orientation, supports and sliced layers before finalizing the package.
 
@@ -234,10 +234,10 @@ qualification. A native STL result verifies file generation, units and binary
 structure; it does not prove printability or update the production print package.
 Use the existing release workflow and inspect orientation/supports in Orca.
 If the user owns slicing, stop automated Orca work. After the verified native
-export, `tools/release_package.py install-stls` publishes the STLs and native
+export, `tools/release_package.py install-steps` publishes the STEP files and native
 archive, preserves all existing Orca files, and records `awaiting_user_slicing`.
 The complete-package checker still requires synchronized sliced-job provenance;
-the intermediate STL publication does not establish print readiness.
+the intermediate STEP publication does not establish print readiness.
 
 Fusion can reorder `allComponents`, joints and motion links when reopening a
 document. `assembly.py` canonicalizes collection records while preserving every
@@ -323,3 +323,24 @@ The terminal job status determines success; a returned acknowledgement does not.
 
 No upstream repository is represented as a qualified Armothy mechanism tool merely
 because its README lists a capability.
+
+### Six-joint STEP print-release commands
+
+1. Run `python3 -B tools/release_package.py prepare` to validate the current
+   `step_by_part` manifest and prepare its native Fusion export request.
+2. Run `CAD/fusion_release.py` in the canonical Fusion document. It exports
+   mapped single-body STEP files, a matching F3D archive and native STL slicing
+   intermediates. Orca 2.5.2 CLI cannot import STEP directly; those intermediates
+   carry both STEP and mesh hashes in the native export receipt.
+3. For user-owned slicing, run `python3 -B tools/release_package.py install-steps`.
+   Existing Orca jobs remain untouched and the release awaits user slicing.
+4. For automated slicing, run `python3 -B tools/slice_current.py --machine
+   MACHINE.json --process PROCESS.json --filament FILAMENT.json`. Use approved
+   P1S 0.4 mm profiles; `--current-profiles` requires existing per-group 3MFs.
+   Outputs use each group's `plate_group` plus `.3mf` unless `file` is explicit.
+5. Inspect orientation, supports and sliced layers in Orca, then run
+   `python3 -B tools/release_package.py finalize` and
+   `python3 -B tools/check_current.py --strict-release`.
+
+Preparation and default checks establish input integrity, not sliced readiness
+or physical print fit. Native export staging is `.armothy-runtime/fusion-release`.

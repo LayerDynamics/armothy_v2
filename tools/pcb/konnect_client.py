@@ -1,9 +1,8 @@
 #!/usr/bin/env python3
 """Bounded STDIO client for Armothy's local Konnect KiCad MCP server.
 
-Adapted from /Users/ryanoboyle/mcu-lab/pcb_repair_mcp.py.
-Uses .armothy-runtime/bin/konnect (copied from mcu-lab) with fallback to KiCad's
-installed 3rdparty plugin binary.
+Uses .armothy-runtime/bin/konnect (provisioned by plugins/armothy/install.py)
+with fallback to KiCad's installed 3rdparty plugin binary.
 """
 from __future__ import annotations
 

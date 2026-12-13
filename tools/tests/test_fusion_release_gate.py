@@ -8,7 +8,7 @@ from pathlib import Path
 from unittest.mock import patch
 
 sys.path.insert(0, str(Path(__file__).resolve().parents[1]))
-from check_current import check_fusion_release
+from check_current import CANONICAL_LINEAGE, check_fusion_release, check_step_fusion_release, digest
 import release_package
 
 
@@ -18,7 +18,7 @@ HASH = "a" * 64
 
 def package():
     release = {
-        "lineage": "urn:adsk.wipprod:dm.lineage:3ghvB-S8TNO4ylNcq4uktw",
+        "lineage": "urn:adsk.wipprod:dm.lineage:tXvFzZ6FQ9S5XOHQdrGMWA",
         "version_id": VERSION, "version_number": 8,
         "reopened": True, "motion_verified": True,
         "mesh_units": "mm",
@@ -142,6 +142,105 @@ class ReleaseGateTests(unittest.TestCase):
             for path, data in old_files.items():
                 self.assertEqual(path.read_bytes(), data)
             self.assertEqual(manifest_path.read_bytes(), old_manifest)
+
+
+class StepReleaseGateTests(unittest.TestCase):
+    def _make_step_env(self, base: Path):
+        orca = base / "Print/Orca"
+        cad = base / "CAD/UR_Coaxial"
+        orca.mkdir(parents=True)
+        cad.mkdir(parents=True)
+        f3d = cad / "Armothy_UR_Coaxial_Modular_Full_6DOF.f3d"
+        f3d.write_bytes(b"fake-f3d-v19")
+        f3d_sha = digest(f3d)
+        step = cad / "part_a.step"
+        step.write_bytes(b"fake-step-a")
+        step_sha = digest(step)
+        manifest = {
+            "fusion_export_sha256": f3d_sha,
+            "fusion_release": {
+                "lineage": CANONICAL_LINEAGE,
+                "version_number": 19,
+                "fusion_export_sha256": f3d_sha,
+                "status": "awaiting_user_slicing",
+                "orca_jobs": {},
+            },
+            "step_by_part": {
+                "part_a": {"file": "../../CAD/UR_Coaxial/part_a.step", "quantity": 1, "sha256": step_sha}
+            },
+            "groups": [{"plate_group": "Plate_A", "parts": ["part_a"]}],
+        }
+        return orca, f3d, step_sha, manifest
+
+    def test_step_awaiting_user_slicing_passes_default_and_fails_strict(self):
+        with tempfile.TemporaryDirectory() as td:
+            orca, f3d, _, manifest = self._make_step_env(Path(td))
+            errors: list[str] = []
+            meta = check_step_fusion_release(manifest, f3d, orca, errors, require_sliced=False)
+            self.assertEqual([], errors)
+            self.assertEqual("awaiting_user_slicing", meta["slicing_status"])
+            self.assertEqual(19, meta["fusion_version"])
+            self.assertEqual(0, meta["orca_3mf_files"])
+
+            strict_errors: list[str] = []
+            check_step_fusion_release(manifest, f3d, orca, strict_errors, require_sliced=True)
+            self.assertTrue(any("awaiting_user_slicing" in e for e in strict_errors))
+
+    def test_step_detects_f3d_hash_lineage_and_version_errors(self):
+        with tempfile.TemporaryDirectory() as td:
+            orca, f3d, _, manifest = self._make_step_env(Path(td))
+            f3d.write_bytes(b"mutated-f3d")
+            errors: list[str] = []
+            check_step_fusion_release(manifest, f3d, orca, errors)
+            self.assertTrue(any(".f3d archive changed" in e for e in errors))
+
+        with tempfile.TemporaryDirectory() as td:
+            orca, f3d, _, manifest = self._make_step_env(Path(td))
+            manifest["fusion_release"]["lineage"] = "urn:adsk.wipprod:dm.lineage:WRONG"
+            manifest["fusion_release"]["version_number"] = 0
+            errors = []
+            check_step_fusion_release(manifest, f3d, orca, errors)
+            self.assertTrue(any("lineage is wrong" in e for e in errors))
+            self.assertTrue(any("version_number" in e for e in errors))
+
+    def test_step_requires_awaiting_status_when_no_3mf_exists(self):
+        with tempfile.TemporaryDirectory() as td:
+            orca, f3d, _, manifest = self._make_step_env(Path(td))
+            manifest["fusion_release"]["status"] = "sliced"
+            errors: list[str] = []
+            check_step_fusion_release(manifest, f3d, orca, errors)
+            self.assertTrue(any("awaiting_user_slicing" in e for e in errors))
+
+    def test_step_qualified_3mf_release_verifies_provenance(self):
+        with tempfile.TemporaryDirectory() as td:
+            orca, f3d, step_sha, manifest = self._make_step_env(Path(td))
+            plate = orca / "Plate_A.3mf"
+            plate.write_bytes(b"sliced-3mf-data")
+            plate_sha = digest(plate)
+            manifest["groups"][0].update({"file": "Plate_A.3mf", "sha256": plate_sha})
+            manifest["fusion_release"].update({
+                "status": "qualified",
+                "reopened": True,
+                "motion_verified": True,
+                "orca_jobs": {
+                    "Plate_A.3mf": {
+                        "sha256": plate_sha,
+                        "version_number": 19,
+                        "sliced": True,
+                        "input_steps": {"part_a.step": step_sha},
+                    }
+                },
+            })
+            errors: list[str] = []
+            meta = check_step_fusion_release(manifest, f3d, orca, errors, require_sliced=True)
+            self.assertEqual([], errors)
+            self.assertEqual("sliced_verified", meta["slicing_status"])
+
+            # Mutating the .3mf file must fail verification
+            plate.write_bytes(b"tampered-3mf")
+            errors = []
+            check_step_fusion_release(manifest, f3d, orca, errors, require_sliced=True)
+            self.assertTrue(any("Orca .3mf changed" in e for e in errors))
 
 
 if __name__ == "__main__":

@@ -44,3 +44,18 @@
 [submodule "tools/ChangeComparer_Python"]
 	path = tools/ChangeComparer_Python
 	url = https://github.com/AutodeskFusion360/ChangeComparer_Python.git
+[submodule "tools/mujoco_playground"]
+	path = tools/mujoco_playground
+	url = https://github.com/google-deepmind/mujoco_playground.git
+[submodule "tools/mujoco_mpc"]
+	path = tools/mujoco_mpc
+	url = https://github.com/google-deepmind/mujoco_mpc.git
+[submodule "tools/reaf-sim"]
+	path = tools/reaf-sim
+	url = https://github.com/google-deepmind/reaf-sim.git
+[submodule "tools/mujoco_menagerie"]
+	path = tools/mujoco_menagerie
+	url = https://github.com/google-deepmind/mujoco_menagerie.git
+[submodule "tools/dm_robotics"]
+	path = tools/dm_robotics
+	url = https://github.com/google-deepmind/dm_robotics.git

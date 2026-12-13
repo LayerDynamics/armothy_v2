@@ -5,9 +5,15 @@ from mcp.client.stdio import stdio_client
 from policy import ROOT,configure_environment,runtime_path,within_repo,diagnostic_path
 from jobs import TERMINAL
 configure_environment()
+def parse_arguments(raw,stdin=None):
+    """Read inline JSON, guarded @file JSON, or explicit @- standard input."""
+    if raw=='@-':
+        return json.load(sys.stdin if stdin is None else stdin)
+    return json.loads(within_repo(raw[1:]).read_text() if raw.startswith('@') else raw)
+
 async def main():
     name=sys.argv[1];raw=sys.argv[2]
-    args=json.loads(within_repo(raw[1:]).read_text() if raw.startswith('@') else raw)
+    args=parse_arguments(raw)
     cfg=tomllib.loads((ROOT/'.codex/config.toml').read_text())['mcp_servers']['fusion-reliable']
     out=diagnostic_path('mcp-calls')/uuid.uuid4().hex;out.mkdir(parents=True)
     (out/'request.json').write_text(json.dumps({'tool':name,'arguments':args},indent=2))

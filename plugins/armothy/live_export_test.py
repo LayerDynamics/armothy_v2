@@ -3,7 +3,7 @@ import asyncio,hashlib,json,os,struct,sys,time,uuid
 from pathlib import Path
 from mcp import ClientSession,StdioServerParameters
 from mcp.client.stdio import stdio_client
-from policy import ROOT,LINEAGE,configure_environment,runtime_path,within_repo
+from policy import ROOT,LINEAGE,configure_environment,diagnostic_path,within_repo
 from jobs import TERMINAL
 configure_environment()
 
@@ -12,7 +12,7 @@ async def main():
     path=sys.argv[2]
     matches=[i for i,o in enumerate(baseline['signature']['occurrences']) if o['path']==path]
     assert len(matches)==1,'Select exactly one recorded occurrence path'
-    run=uuid.uuid4().hex;out=runtime_path('live-export')/run;out.mkdir(parents=True)
+    run=uuid.uuid4().hex;out=diagnostic_path('live-export')/run;out.mkdir(parents=True)
     print(json.dumps({'evidence':str(out)}),flush=True)
     env=dict(os.environ);env.pop('FUSION_MCP_URL',None)
     # Exercise the actual plugin entry point without the direct server env override.

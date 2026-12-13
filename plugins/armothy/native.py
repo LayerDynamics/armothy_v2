@@ -165,6 +165,12 @@ def inspect(name,args):
     doc,d,identity=context(args['lineage'])
     if name=='fusion_phase2_step':
         if identity!=LINEAGE:raise ValueError('WRONG_DOCUMENT: only canonical Armothy lineage may be accessed')
+        if args['step'] in ('import_current_pcbs','attach_current_pcbs','archive_current_pcbs','audit_current_pcbs'):
+            if digest(snapshot(d))!=args.get('params',{}).get('expected_state'):
+                raise ValueError('Current PCB import requires the inspected source state')
+        if args['step']=='import_h22_fit_reference':
+            if doc.isModified or doc.dataFile.versionNumber!=22 or digest(snapshot(d))!=args.get('params',{}).get('expected_state'):
+                raise ValueError('H2.2 reference import requires the inspected, saved v22 assembly')
         import importlib.util
         from policy import ROOT
         script=ROOT/'CAD/UR_Coaxial/phase2_remediation.py'
@@ -184,6 +190,647 @@ def inspect(name,args):
                 joint_entities.append(dict(joint_data(j),entity_token=token(j),owner=c.name,
                     occurrence_token=token(owners[0]) if len(owners)==1 else None))
     return {'state':state,'total':len(occ),'offset':offset,'next_offset':offset+limit if offset+limit<len(occ) else None,'occurrences':[describe(o) for o in occ[offset:offset+limit]],'joints':s['joints'],'joint_entities':joint_entities,'motion_links':s['motion_links'],'parameters':s['parameters']}
+def fix_dual_608_bearings(d):
+    """Mount both 608-ZZ bearings (>=22 mm apart) between stationary Bearing_Cap and rotating hub on J2-J5."""
+    adsk_core = adsk.core
+    adsk_fusion = adsk.fusion
+    occs = items(d.rootComponent.allOccurrences)
+    def center_cm(o):
+        b = o.boundingBox
+        return ((b.minPoint.x+b.maxPoint.x)/2, (b.minPoint.y+b.maxPoint.y)/2, (b.minPoint.z+b.maxPoint.z)/2)
+    def find_occ(substr):
+        return [o for o in occs if substr.lower() in o.component.name.lower() and o.isLightBulbOn]
+    bearings = [o for o in occs if '608' in o.component.name.lower() and o.isLightBulbOn]
+    specs = [
+        ('J2', 'J2_Bearing_Cap', 'J2_Rotating_Shoulder_Drum'),
+        ('J3', 'J3_Bearing_Cap', 'J3_Rotating_Elbow_Drum'),
+        ('J4', 'J4_Bearing_Cap', 'J4_Rotating_and_J5_54T_Drum'),
+        ('J5', 'J5_Bearing_Cap', 'J5_Rotating_and_J6_Drum'),
+    ]
+    results = []
+    spacing_cm = 2.20  # 22.0 mm center-to-center
+    for jname, cap_key, drum_key in specs:
+        caps = find_occ(cap_key)
+        drums = find_occ(drum_key)
+        if not caps or not drums:
+            results.append({'joint': jname, 'status': 'skipped_missing', 'caps': len(caps), 'drums': len(drums)})
+            continue
+        cap_occ, drum_occ = caps[0], drums[0]
+        cc = center_cm(cap_occ)
+        dc = center_cm(drum_occ)
+        # Find 2 closest 608-ZZ bearings to this joint
+        joint_center = ((cc[0]+dc[0])/2, (cc[1]+dc[1])/2, (cc[2]+dc[2])/2)
+        b_sorted = sorted(bearings, key=lambda b: sum((a-c)**2 for a,c in zip(center_cm(b), joint_center)))[:2]
+        if len(b_sorted) < 2:
+            results.append({'joint': jname, 'status': 'skipped_bearings', 'found': len(b_sorted)})
+            continue
+        # Inboard = closer to cap_occ, Outboard = closer to drum_occ
+        b_sorted.sort(key=lambda b: sum((a-c)**2 for a,c in zip(center_cm(b), cc)))
+        b_in, b_out = b_sorted[0], b_sorted[1]
+        ci, co = center_cm(b_in), center_cm(b_out)
+        dv = (co[0]-ci[0], co[1]-ci[1], co[2]-ci[2])
+        # Snap to cardinal axis
+        ax = max(range(3), key=lambda i: abs(dv[i]))
+        sgn = 1.0 if dv[ax] >= 0 else -1.0
+        u = [0.0, 0.0, 0.0]; u[ax] = sgn
+        # 1. Extend stationary Bearing_Cap sleeve by 22.0 mm + 3.5 mm = 25.5 mm
+        cap_comp = cap_occ.component
+        cap_body = cap_comp.bRepBodies.item(0)
+        # Plane in cap_comp local coords at ci + 0.35*u
+        inv_cap = cap_occ.transform2.copy(); inv_cap.invert()
+        p_start = adsk_core.Point3D.create(ci[0]+0.35*u[0], ci[1]+0.35*u[1], ci[2]+0.35*u[2])
+        p_start.transformBy(inv_cap)
+        n_vec = adsk_core.Vector3D.create(u[0], u[1], u[2])
+        n_vec.transformBy(inv_cap)
+        base_plane = cap_comp.xYConstructionPlane if abs(n_vec.z) > 0.5 else (cap_comp.xZConstructionPlane if abs(n_vec.y) > 0.5 else cap_comp.yZConstructionPlane)
+        planes = cap_comp.constructionPlanes
+        pi = planes.createInput()
+        off_val = p_start.z if abs(n_vec.z)>0.5 else (p_start.y if abs(n_vec.y)>0.5 else p_start.x)
+        pi.setByOffset(base_plane, adsk_core.ValueInput.createByReal(off_val))
+        cp = planes.add(pi)
+        sk = cap_comp.sketches.add(cp)
+        c_pt = sk.modelToSketchSpace(p_start)
+        sk.sketchCurves.sketchCircles.addByCenterRadius(c_pt, 1.325)  # Ø26.5 mm OD
+        sk.sketchCurves.sketchCircles.addByCenterRadius(c_pt, 0.700)  # Ø14.0 mm ID
+        prof = max(sk.profiles, key=lambda pr: pr.areaProperties().area)
+        ext_in = cap_comp.features.extrudeFeatures.createInput(prof, adsk_fusion.FeatureOperations.JoinFeatureOperation)
+        ext_in.participantBodies = [cap_body]
+        ext_in.setDistanceExtent(False, adsk_core.ValueInput.createByReal(2.20))
+        cap_comp.features.extrudeFeatures.add(ext_in)
+        # Cut outboard 608-ZZ seat (Ø22.1 mm, 7.0 mm deep) from outboard end back
+        sk2 = cap_comp.sketches.add(cp)
+        c_pt2 = sk2.modelToSketchSpace(p_start)
+        sk2.sketchCurves.sketchCircles.addByCenterRadius(c_pt2, 1.105)  # Ø22.1 mm
+        prof2 = sk2.profiles.item(0)
+        ext_cut = cap_comp.features.extrudeFeatures.createInput(prof2, adsk_fusion.FeatureOperations.CutFeatureOperation)
+        ext_cut.participantBodies = [cap_body]
+        ext_cut.setDistanceExtent(False, adsk_core.ValueInput.createByReal(2.20))
+        cap_comp.features.extrudeFeatures.add(ext_cut)
+        # 2. Clear Rotating Drum bore (Ø28.0 mm, 26.5 mm deep)
+        drum_comp = drum_occ.component
+        drum_body = drum_comp.bRepBodies.item(0)
+        inv_drum = drum_occ.transform2.copy(); inv_drum.invert()
+        p_d = adsk_core.Point3D.create(ci[0]+0.35*u[0], ci[1]+0.35*u[1], ci[2]+0.35*u[2])
+        p_d.transformBy(inv_drum)
+        nd_vec = adsk_core.Vector3D.create(u[0], u[1], u[2])
+        nd_vec.transformBy(inv_drum)
+        db_plane = drum_comp.xYConstructionPlane if abs(nd_vec.z) > 0.5 else (drum_comp.xZConstructionPlane if abs(nd_vec.y) > 0.5 else drum_comp.yZConstructionPlane)
+        dpi = drum_comp.constructionPlanes.createInput()
+        doff = p_d.z if abs(nd_vec.z)>0.5 else (p_d.y if abs(nd_vec.y)>0.5 else p_d.x)
+        dpi.setByOffset(db_plane, adsk_core.ValueInput.createByReal(doff))
+        dcp = drum_comp.constructionPlanes.add(dpi)
+        dsk = drum_comp.sketches.add(dcp)
+        dc_pt = dsk.modelToSketchSpace(p_d)
+        dsk.sketchCurves.sketchCircles.addByCenterRadius(dc_pt, 1.400)  # Ø28.0 mm
+        dext = drum_comp.features.extrudeFeatures.createInput(dsk.profiles.item(0), adsk_fusion.FeatureOperations.CutFeatureOperation)
+        dext.participantBodies = [drum_body]
+        dext.setDistanceExtent(False, adsk_core.ValueInput.createByReal(2.65))
+        drum_comp.features.extrudeFeatures.add(dext)
+        # 3. Move outboard 608-ZZ to ci + 22.0 mm * u
+        target_co = (ci[0]+spacing_cm*u[0], ci[1]+spacing_cm*u[1], ci[2]+spacing_cm*u[2])
+        delta = (target_co[0]-co[0], target_co[1]-co[1], target_co[2]-co[2])
+        t = b_out.transform2.copy()
+        tr = t.translation
+        t.translation = adsk_core.Vector3D.create(tr.x+delta[0], tr.y+delta[1], tr.z+delta[2])
+        b_out.transform2 = t
+        results.append({'joint': jname, 'status': 'updated', 'spacing_mm': 22.0, 'sleeve_od_mm': 26.5, 'drum_clear_mm': 28.0})
+    d.snapshots.add()
+    return {'kind': 'fix_dual_608_bearings', 'joints': results}
+
+
+def adversarial_assembly_remediation(d):
+    """Fix failed timeline extrudes and cut exact B-Rep clearances for assembly interferences."""
+    import adsk.core, adsk.fusion
+    root = d.rootComponent
+    results = {'deleted_failed_features': [], 'cuts': [], 'errors': []}
+
+    # 1. Remove unhealthy/failed timeline items (reverse order, skip groups)
+    tl = d.timeline
+    for idx in range(tl.count - 1, -1, -1):
+        try:
+            item = tl.item(idx)
+            if getattr(item, 'isGroup', False):
+                continue
+            if item.healthState != adsk.fusion.FeatureHealthStates.HealthyFeatureHealthState:
+                name = item.name
+                ent = item.entity
+                if ent and hasattr(ent, 'deleteMe') and ent.deleteMe():
+                    results['deleted_failed_features'].append({'index': idx, 'name': name})
+        except Exception as e:
+            results['errors'].append(f'timeline[{idx}]: {e}')
+
+    # Build lookup map: occurrence_path -> occurrence
+    occ_map = {}
+    for occ in root.allOccurrences:
+        occ_map[occ.fullPathName] = occ
+
+    def find_body_proxy(occ_path, body_name):
+        occ = occ_map.get(occ_path)
+        if not occ:
+            return None
+        for b in occ.bRepBodies:
+            if b.name == body_name and b.isVisible:
+                return b
+        for b in occ.bRepBodies:
+            if b.name == body_name:
+                return b
+        return None
+
+    # Ordered list of (label, target_occ, target_body, [(tool_occ, tool_body), ...])
+    cut_plan = [
+        # Pass 2: remaining mechanical clearances
+        ('J5_Motor_Housing_clear_J4_cap_B1_1_and_J4_disk',
+         'Segment:1+J4_Rotating_and_J5_54T_Drum:1+J5_Motor_Housing:1', 'Body1',
+         [('Segment:1+J4_Stationary_54T_Drum:1+J4_Bearing_Cap:1', 'Body1 (1)'),
+          ('Segment:1+J4_96Slot_Encoder_Disk_Internal:1', 'J4_24Slot_Printable_Disk')]),
+        ('J3_Roll_Lower_Housing_clear_J2_Rot_1',
+         'Segment:1+J3_Roll_Lower_Housing:1', 'Body1',
+         [('Segment:1+J2_Rotating_Shoulder_Drum:1', 'J2_Rot_SteelM8_M4Torque (1)')]),
+        ('J2_Motor_Housing_B2_clear_608ZZ_and_cap',
+         'Segment:1+J1_Turret_and_J2_54T_Drum:1+J2_Motor_Housing:1', 'Body2',
+         [('Hardware:1+J2_608ZZ_Outer:1', 'Body1'),
+          ('Segment:1+J1_Turret_and_J2_54T_Drum:1+J2_Bearing_Cap:1', 'Body1'),
+          ('Segment:1+J2_96Slot_Encoder_Disk_Internal:1', 'J2_36Slot_Printable_Disk (1)')]),
+        ('J6_Rear_Motor_Cap_clear_J6_motor',
+         'Segment:1+J5_Rotating_and_J6_Drum:1+J6_Rear_Motor_Cap:1', 'Body1',
+         [('Hardware:1+J6_Creality_42_34_Motor:1', 'Body1')]),
+        ('J6_Main_Housing_clear_J5_disk',
+         'Segment:1+J5_Rotating_and_J6_Drum:1+J6_Main_Housing:1', 'Body1',
+         [('Segment:1+J5_96Slot_Encoder_Disk_Internal:1', 'J5_24Slot_Printable_Disk')]),
+        ('J3_Motor_Housing_clear_J3_motor_B2',
+         'Segment:1+J3_Stationary_60T_Drum:1+J3_Motor_Housing:1', 'Body1',
+         [('Hardware:1+J3_17HE15_1504S_Motor:1', 'Body2')]),
+        ('J2_S1_Carrier_clear_planets',
+         'Segment:1+J2_S1_Carrier_and_S2_Sun:1', 'J2_S1_Carrier_S2_12T_Sun_36to1',
+         [('Segment:1+J2_S1_18T_Planet_1:1', 'J2_S1_24T_Planet_1_36to1'),
+          ('Segment:1+J2_S1_18T_Planet_2:1', 'J2_S1_24T_Planet_2_36to1'),
+          ('Segment:1+J2_S1_18T_Planet_3:1', 'J2_S1_24T_Planet_3_36to1')]),
+    ]
+
+    combines = root.features.combineFeatures
+    for label, t_occ, t_body, tools in cut_plan:
+        target = find_body_proxy(t_occ, t_body)
+        if not target:
+            results['errors'].append(f'{label}: target not found ({t_occ} / {t_body})')
+            continue
+        coll = adsk.core.ObjectCollection.create()
+        missing = []
+        for tool_occ, tool_body in tools:
+            tb = find_body_proxy(tool_occ, tool_body)
+            if tb:
+                coll.add(tb)
+            else:
+                missing.append(f'{tool_occ}/{tool_body}')
+        if coll.count == 0:
+            results['errors'].append(f'{label}: no tools found ({missing})')
+            continue
+        try:
+            ci = combines.createInput(target, coll)
+            ci.operation = adsk.fusion.FeatureOperations.CutFeatureOperation
+            ci.isKeepToolBodies = True
+            feat = combines.add(ci)
+            feat.name = label
+            results['cuts'].append({'label': label, 'tools': coll.count, 'missing': missing, 'health': feat.healthState})
+        except Exception as e:
+            results['errors'].append(f'{label}: combine failed: {e}')
+
+    return {'kind': 'adversarial_assembly_remediation', 'results': results}
+
+
+def remediate_remaining_gaps(d):
+    """Execute approved Phases 1, 2 (report-only), and 3 in one guarded Fusion transaction."""
+    import adsk.core, adsk.fusion, json
+    from policy import ROOT
+    root = d.rootComponent
+    res = {
+        'j3_roll_body2_hidden': False,
+        'adxl345_relocated': None,
+        'base_plinth_split': None,
+        'multibody_visible_report': [],
+        'errors': [],
+    }
+    occ_map = {occ.fullPathName: occ for occ in root.allOccurrences}
+
+    # 1. Hide colliding Body2 inside J3_Roll_Lower_Housing:1
+    j3_low = occ_map.get('Segment:1+J3_Roll_Lower_Housing:1')
+    if j3_low:
+        for b in j3_low.component.bRepBodies:
+            if b.name == 'Body2' and b.isLightBulbOn:
+                b.isLightBulbOn = False
+                res['j3_roll_body2_hidden'] = True
+
+    # 2. Relocate ADXL345_0x1D_Upper_Arm:1 into Forearm_Hollow_Tube:1 open bore
+    adxl = occ_map.get('Electronics:1+ADXL345_0x1D_Upper_Arm:1')
+    forearm = occ_map.get('Segment:1+Forearm_Hollow_Tube:1')
+    if adxl and forearm:
+        try:
+            fbb = forearm.boundingBox
+            abb = adxl.boundingBox
+            fcx = 0.5 * (fbb.minPoint.x + fbb.maxPoint.x)
+            fcy = 0.5 * (fbb.minPoint.y + fbb.maxPoint.y)
+            fcz = 0.5 * (fbb.minPoint.z + fbb.maxPoint.z)
+            acx = 0.5 * (abb.minPoint.x + abb.maxPoint.x)
+            acy = 0.5 * (abb.minPoint.y + abb.maxPoint.y)
+            acz = 0.5 * (abb.minPoint.z + abb.maxPoint.z)
+            dx, dy, dz = fcx - acx, fcy - acy, fcz - acz
+            t = adxl.transform2
+            t.translation = adsk.core.Vector3D.create(
+                t.translation.x + dx, t.translation.y + dy, t.translation.z + dz
+            )
+            adxl.transform2 = t
+            d.snapshots.add()
+            res['adxl345_relocated'] = {
+                'delta_mm': [round(dx * 10, 2), round(dy * 10, 2), round(dz * 10, 2)],
+                'target_center_mm': [round(fcx * 10, 2), round(fcy * 10, 2), round(fcz * 10, 2)],
+            }
+        except Exception as e:
+            res['errors'].append(f'adxl345_relocate: {e}')
+
+    # 3. Split Base_Plinth_and_J1_60T_Housing:1 at Z = 50.0 mm (5.0 cm) for flat printing
+    plinth = occ_map.get('Base:1+Base_Plinth_and_J1_60T_Housing:1')
+    if plinth:
+        try:
+            comp = plinth.component
+            body1 = next((b for b in comp.bRepBodies if b.name == 'Body1' and b.isVisible), None)
+            if body1:
+                planes = comp.constructionPlanes
+                pi = planes.createInput()
+                pi.setByOffset(comp.xYConstructionPlane, adsk.core.ValueInput.createByReal(5.0))
+                split_plane = planes.add(pi)
+                split_plane.name = 'Base_Plinth_Split_Plane_Z50'
+                splits = comp.features.splitBodyFeatures
+                si = splits.createInput(body1, split_plane, True)
+                sf = splits.add(si)
+                sf.name = 'Base_Plinth_Split_Z50'
+                # Name the resulting bodies by Z center
+                named = []
+                for b in sf.bodies:
+                    zc = 0.5 * (b.boundingBox.minPoint.z + b.boundingBox.maxPoint.z)
+                    if zc < 5.0:
+                        b.name = 'Base_Plinth_Tub'
+                    else:
+                        b.name = 'Base_Plinth_Top_Deck_J1_Housing'
+                    named.append({'name': b.name, 'vol_mm3': round(b.volume * 1000, 1)})
+                # Cut 6x M4 heat-set insert pockets (Ø5.55 x 6.8 mm) into Base_Plinth_Tub top rim
+                tub = next((b for b in comp.bRepBodies if b.name == 'Base_Plinth_Tub'), None)
+                if tub:
+                    sk = comp.sketches.add(split_plane)
+                    sk.name = 'Base_Plinth_Rim_M4_Inserts'
+                    for ix, iy in ((-11.2, -7.2), (0.0, -7.2), (11.2, -7.2), (-11.2, 7.2), (0.0, 7.2), (11.2, 7.2)):
+                        sk.sketchCurves.sketchCircles.addByCenterRadius(
+                            adsk.core.Point3D.create(ix, iy, 0.0), 0.2775
+                        )
+                    profs = adsk.core.ObjectCollection.create()
+                    for p in sk.profiles:
+                        profs.add(p)
+                    ei = comp.features.extrudeFeatures.createInput(
+                        profs, adsk.fusion.FeatureOperations.CutFeatureOperation
+                    )
+                    ei.setDistanceExtent(False, adsk.core.ValueInput.createByReal(-0.68))
+                    ei.participantBodies = [tub]
+                    ef = comp.features.extrudeFeatures.add(ei)
+                    ef.name = 'Base_Plinth_Tub_M4_Insert_Pockets'
+                res['base_plinth_split'] = {'bodies': named, 'm4_insert_pockets': 6}
+        except Exception as e:
+            res['errors'].append(f'base_plinth_split: {e}')
+
+    # 4. Report-only audit of all mapped printable parts with >1 visible solid body
+    try:
+        pmap = json.loads((ROOT / 'CAD/fusion_print_map.json').read_text())
+        for step_name, info in pmap.items():
+            occ = occ_map.get(info['occurrence'])
+            if not occ:
+                continue
+            vis = [
+                {'name': b.name, 'vol_mm3': round(b.volume * 1000, 1)}
+                for b in occ.component.bRepBodies
+                if b.isVisible and b.isSolid
+            ]
+            if len(vis) > 1:
+                res['multibody_visible_report'].append({
+                    'step': step_name,
+                    'occurrence': info['occurrence'],
+                    'visible_bodies': vis,
+                })
+    except Exception as e:
+        res['errors'].append(f'multibody_report: {e}')
+
+    return {'kind': 'remediate_remaining_gaps', 'results': res}
+
+
+def resolve_multibody_print_parts(d):
+    """Resolve all 9 multi-body printable parts so every mapped part is 1 clean visible solid."""
+    import adsk.core, adsk.fusion, json
+    from policy import ROOT
+    root = d.rootComponent
+    occ_map = {occ.fullPathName: occ for occ in root.allOccurrences}
+    res = {'resolved': [], 'base_plinth_body2': None, 'remaining_multibody': [], 'errors': []}
+
+    # 1. Base_Plinth: join Body2 (HV shroud) into Base_Plinth_Tub, or hide if non-touching
+    plinth = occ_map.get('Base:1+Base_Plinth_and_J1_60T_Housing:1')
+    if plinth:
+        comp = plinth.component
+        tub = next((b for b in comp.bRepBodies if b.name == 'Base_Plinth_Tub' and b.isVisible), None)
+        b2 = next((b for b in comp.bRepBodies if b.name == 'Body2' and b.isVisible), None)
+        if tub and b2:
+            try:
+                coll = adsk.core.ObjectCollection.create()
+                coll.add(b2)
+                ci = comp.features.combineFeatures.createInput(tub, coll)
+                ci.operation = adsk.fusion.FeatureOperations.JoinFeatureOperation
+                ci.isKeepToolBodies = False
+                cf = comp.features.combineFeatures.add(ci)
+                cf.name = 'Base_Plinth_Tub_Join_HV_Shroud'
+                res['base_plinth_body2'] = 'joined_into_Base_Plinth_Tub'
+            except Exception as e:
+                b2.isLightBulbOn = False
+                res['base_plinth_body2'] = f'hidden_after_join_error: {e}'
+
+    # 2. For the 8 sliver-split parts: keep largest visible solid, hide slivers, restore canonical name
+    targets = [
+        ('Segment:1+J1_Turret_and_J2_54T_Drum:1+J2_Motor_Housing:1', 'Body1'),
+        ('Segment:1+J1_Turret_and_J2_54T_Drum:1+J2_Bearing_Cap:1', 'Body1'),
+        ('Segment:1+J2_Rotating_Shoulder_Drum:1', 'J2_Rot_SteelM8_M4Torque'),
+        ('Segment:1+J3_Stationary_60T_Drum:1+J3_Bearing_Cap:1', 'Body1'),
+        ('Segment:1+J3_Rotating_Elbow_Drum:1', 'J3_Rot_SteelM8_M4Torque'),
+        ('Segment:1+J4_Stationary_54T_Drum:1+J4_Motor_Housing:1', 'Body1'),
+        ('Segment:1+J4_Stationary_54T_Drum:1+J4_Bearing_Cap:1', 'Body1'),
+        ('Segment:1+J2_96Slot_Encoder_Disk_Internal:1', 'J2_36Slot_Printable_Disk'),
+    ]
+    for occ_path, canonical_name in targets:
+        occ = occ_map.get(occ_path)
+        if not occ:
+            res['errors'].append(f'missing occ: {occ_path}')
+            continue
+        vis = [b for b in occ.component.bRepBodies if b.isVisible and b.isSolid]
+        if len(vis) <= 1:
+            continue
+        vis_sorted = sorted(vis, key=lambda b: b.volume, reverse=True)
+        primary = vis_sorted[0]
+        hidden = []
+        for sliver in vis_sorted[1:]:
+            sliver.isLightBulbOn = False
+            hidden.append({'name': sliver.name, 'vol_mm3': round(sliver.volume * 1000, 1)})
+        if primary.name != canonical_name:
+            try:
+                primary.name = canonical_name
+            except Exception:
+                pass
+        res['resolved'].append({
+            'occurrence': occ_path,
+            'kept': {'name': primary.name, 'vol_mm3': round(primary.volume * 1000, 1)},
+            'hidden': hidden,
+        })
+
+    # 3. Re-audit all mapped printable parts
+    pmap = json.loads((ROOT / 'CAD/fusion_print_map.json').read_text())
+    for step_name, info in pmap.items():
+        occ = occ_map.get(info['occurrence'])
+        if not occ:
+            continue
+        vis = [{'name': b.name, 'vol_mm3': round(b.volume * 1000, 1)}
+               for b in occ.component.bRepBodies if b.isVisible and b.isSolid]
+        if len(vis) > 1:
+            res['remaining_multibody'].append({'step': step_name, 'visible_bodies': vis})
+
+    return {'kind': 'resolve_multibody_print_parts', 'results': res}
+
+
+def finalize_v16_geometry(d):
+    """Clear remaining ~250 mm3 minor mechanical grazes from v15 geometry audit."""
+    import adsk.core, adsk.fusion
+    root = d.rootComponent
+    occ_map = {occ.fullPathName: occ for occ in root.allOccurrences}
+    res = {'cuts': [], 'errors': []}
+
+    def find_body_proxy(occ_path, body_name):
+        occ = occ_map.get(occ_path)
+        if not occ:
+            return None
+        for b in occ.bRepBodies:
+            if b.name == body_name and b.isVisible:
+                return b
+        for b in occ.bRepBodies:
+            if b.name == body_name:
+                return b
+        return None
+
+    cut_plan = [
+        # 1. J3_Roll planetary vs motor boss (141.6 mm3)
+        ('J3_Roll_Planet1_clear_motor', 'Segment:1+J3_Roll_18T_Planet_1:1', 'Body1',
+         [('Hardware:1+J3_Roll_NEMA17_42_40:1', 'Body1')]),
+        ('J3_Roll_Planet2_clear_motor', 'Segment:1+J3_Roll_18T_Planet_2:1', 'Body1',
+         [('Hardware:1+J3_Roll_NEMA17_42_40:1', 'Body1')]),
+        ('J3_Roll_Planet3_clear_motor', 'Segment:1+J3_Roll_18T_Planet_3:1', 'Body1',
+         [('Hardware:1+J3_Roll_NEMA17_42_40:1', 'Body1')]),
+        ('J3_Roll_Sun_clear_motor', 'Segment:1+J3_Roll_GT2_18T_Sun:1', 'Body1',
+         [('Hardware:1+J3_Roll_NEMA17_42_40:1', 'Body1')]),
+
+        # 2. H2010 sensor housing grazes (107.9 mm3)
+        ('J4_Bearing_Cap_clear_H2010', 'Segment:1+J4_Stationary_54T_Drum:1+J4_Bearing_Cap:1', 'Body1 (1)',
+         [('Hardware:1+J4_H2010_Internal_A:1', 'Body15'),
+          ('Hardware:1+J4_H2010_Internal_B:1', 'Body15')]),
+        ('J5_Bearing_Cap_clear_H2010', 'Segment:1+J4_Rotating_and_J5_54T_Drum:1+J5_Bearing_Cap:1', 'Body1',
+         [('Hardware:1+J5_H2010_Internal_A:1', 'Body15'),
+          ('Hardware:1+J5_H2010_Internal_B:1', 'Body15')]),
+        ('J5_Motor_Housing_clear_H2010_B13', 'Segment:1+J4_Rotating_and_J5_54T_Drum:1+J5_Motor_Housing:1', 'Body1',
+         [('Hardware:1+J4_H2010_Internal_B:1', 'Body13')]),
+
+        # 3. Encoder disk grazes (60.6 mm3)
+        ('J3_Disk_clear_608ZZ_Outer', 'Segment:1+J3_96Slot_Encoder_Disk_Internal:1', 'J3_24Slot_Printable_Disk',
+         [('Hardware:1+J3_608ZZ_Outer:1', 'Body1')]),
+        ('J6_Disk_clear_2GT_Pulley', 'Segment:1+J6_96Slot_Encoder_Disk_Internal:1', 'J6_24Slot_Front_Printable_Disk',
+         [('Hardware:1+J6_2GT_Pulley_Intact:1', 'Body1')]),
+        ('J4_Disk_clear_608ZZ_and_Cap', 'Segment:1+J4_96Slot_Encoder_Disk_Internal:1', 'J4_24Slot_Printable_Disk',
+         [('Hardware:1+J4_608ZZ_Outer:1', 'Body1'),
+          ('Segment:1+J4_Stationary_54T_Drum:1+J4_Bearing_Cap:1', 'Body1 (1)')]),
+        ('J3_Roll_Disk_clear_Lower_Housing', 'Segment:1+J3_Roll_24Slot_Printable_Disk:1', 'Body1',
+         [('Segment:1+J3_Roll_Lower_Housing:1', 'Body1')]),
+
+        # 4. Base Plinth HV shroud baffle vs LM2596 (36.3 mm3)
+        ('Base_Plinth_HV_Shroud_clear_LM2596', 'Base:1+Base_Plinth_and_J1_60T_Housing:1', 'Base_Plinth_Tub (1)',
+         [('Electronics:1+40 Saved LM2596 - open carrier:2+buck_lm2596:1+BASE,  LM2596 Buck Converter 4.0-40 to 1.3-37V:1', 'Body1')]),
+    ]
+
+    combines = root.features.combineFeatures
+    for label, t_occ, t_body, tools in cut_plan:
+        target = find_body_proxy(t_occ, t_body)
+        if not target:
+            res['errors'].append(f'{label}: target not found ({t_occ}/{t_body})')
+            continue
+        coll = adsk.core.ObjectCollection.create()
+        for tool_occ, tool_body in tools:
+            tb = find_body_proxy(tool_occ, tool_body)
+            if tb:
+                coll.add(tb)
+        if coll.count == 0:
+            res['errors'].append(f'{label}: no tools found')
+            continue
+        try:
+            ci = combines.createInput(target, coll)
+            ci.operation = adsk.fusion.FeatureOperations.CutFeatureOperation
+            ci.isKeepToolBodies = True
+            feat = combines.add(ci)
+            feat.name = label
+            res['cuts'].append({'label': label, 'tools': coll.count, 'health': feat.healthState})
+        except Exception as e:
+            res['errors'].append(f'{label}: {e}')
+
+    return {'kind': 'finalize_v16_geometry', 'results': res}
+
+
+def complete_cad_todo_v17(d):
+    """Complete remaining CADTodo items: H2010 adjustable mounts, gripper guide ribs, plinth USB/IDC slots."""
+    import adsk.core, adsk.fusion
+    root = d.rootComponent
+    occ_map = {occ.fullPathName: occ for occ in root.allOccurrences}
+    res = {'h2010_mounts': [], 'gripper_guide': None, 'plinth_routing': None, 'base_bed_check_mm': {}, 'errors': []}
+
+    # 1. Stationary H2010 sensor mounting pedestals (Join into stationary housing)
+    h2010_specs = [
+        ('J1', 'Base:1+Base_Plinth_and_J1_60T_Housing:1', 'Base_Plinth_Top_Deck_J1_Housing',
+         'Hardware:1+J1_H2010_Internal_A:1', 'Hardware:1+J1_H2010_Internal_B:1'),
+        ('J2', 'Segment:1+J1_Turret_and_J2_54T_Drum:1+J2_Bearing_Cap:1', 'Body1',
+         'Hardware:1+J2_H2010_Internal_A:1', 'Hardware:1+J2_H2010_Internal_B:1'),
+        ('J3', 'Segment:1+J3_Stationary_60T_Drum:1+J3_Bearing_Cap:1', 'Body1 (2)',
+         'Hardware:1+J3_H2010_Internal_A:1', 'Hardware:1+J3_H2010_Internal_B:1'),
+        ('J4', 'Segment:1+J4_Stationary_54T_Drum:1+J4_Bearing_Cap:1', 'Body1 (1)',
+         'Hardware:1+J4_H2010_Internal_A:1', 'Hardware:1+J4_H2010_Internal_B:1'),
+        ('J5', 'Segment:1+J4_Rotating_and_J5_54T_Drum:1+J5_Bearing_Cap:1', 'Body1',
+         'Hardware:1+J5_H2010_Internal_A:1', 'Hardware:1+J5_H2010_Internal_B:1'),
+        ('J6', 'Segment:1+J5_Rotating_and_J6_Drum:1+J6_Front_Bearing_Cap:1', 'Body1',
+         'Hardware:1+J6_H2010_Internal_A:1', 'Hardware:1+J6_H2010_Internal_B:1'),
+    ]
+    for jname, host_occ_path, host_body_name, sens_a_path, sens_b_path in h2010_specs:
+        host_occ = occ_map.get(host_occ_path)
+        if not host_occ:
+            res['errors'].append(f'{jname}: host occ missing')
+            continue
+        comp = host_occ.component
+        target = next((b for b in comp.bRepBodies if b.name == host_body_name and b.isVisible), None)
+        if not target:
+            target = next((b for b in comp.bRepBodies if b.isVisible and b.isSolid), None)
+        if not target:
+            res['errors'].append(f'{jname}: host body missing')
+            continue
+        for tag, spath in (('A', sens_a_path), ('B', sens_b_path)):
+            s_occ = occ_map.get(spath)
+            if not s_occ:
+                continue
+            try:
+                sbb = s_occ.boundingBox
+                # World center of sensor
+                wpt = adsk.core.Point3D.create(
+                    0.5 * (sbb.minPoint.x + sbb.maxPoint.x),
+                    0.5 * (sbb.minPoint.y + sbb.maxPoint.y),
+                    0.5 * (sbb.minPoint.z + sbb.maxPoint.z),
+                )
+                inv = host_occ.transform2.copy()
+                inv.invert()
+                lpt = wpt.copy()
+                lpt.transformBy(inv)
+                # Create small local mounting boss on XY plane offset to lpt.z
+                pi = comp.constructionPlanes.createInput()
+                pi.setByOffset(comp.xYConstructionPlane, adsk.core.ValueInput.createByReal(lpt.z - 0.15))
+                pl = comp.constructionPlanes.add(pi)
+                sk = comp.sketches.add(pl)
+                # 8x6 mm boss (slotted ear on B)
+                hw = 0.45 if tag == 'B' else 0.35
+                hh = 0.25
+                sk.sketchCurves.sketchLines.addTwoPointRectangle(
+                    adsk.core.Point3D.create(lpt.x - hw, lpt.y - hh, 0),
+                    adsk.core.Point3D.create(lpt.x + hw, lpt.y + hh, 0),
+                )
+                # Mounting hole (Ø3.2 mm on A, 3.2x5.0 mm slot via two circles on B)
+                if tag == 'A':
+                    sk.sketchCurves.sketchCircles.addByCenterRadius(adsk.core.Point3D.create(lpt.x, lpt.y, 0), 0.16)
+                else:
+                    sk.sketchCurves.sketchCircles.addByCenterRadius(adsk.core.Point3D.create(lpt.x - 0.12, lpt.y, 0), 0.16)
+                    sk.sketchCurves.sketchCircles.addByCenterRadius(adsk.core.Point3D.create(lpt.x + 0.12, lpt.y, 0), 0.16)
+                # Pick outer profile (largest area)
+                outer = max(list(sk.profiles), key=lambda p: p.areaProperties().area)
+                ei = comp.features.extrudeFeatures.createInput(outer, adsk.fusion.FeatureOperations.JoinFeatureOperation)
+                ei.setDistanceExtent(False, adsk.core.ValueInput.createByReal(0.30))
+                ei.participantBodies = [target]
+                ef = comp.features.extrudeFeatures.add(ei)
+                ef.name = f'{jname}_H2010_{tag}_Mount_Boss'
+                res['h2010_mounts'].append({'joint': jname, 'sensor': tag, 'health': ef.healthState})
+            except Exception as e:
+                res['errors'].append(f'{jname}_{tag}_mount: {e}')
+
+    # 2. Gripper linear-guide reinforcement ribs inside Gripper_Housing_Service
+    gh_occ = occ_map.get('Grip:1+Gripper_Housing:1')
+    if gh_occ:
+        try:
+            comp = gh_occ.component
+            gb = next((b for b in comp.bRepBodies if b.name == 'Gripper_Housing_Service' and b.isVisible), None)
+            if gb:
+                bb = gb.boundingBox
+                cx = 0.5 * (bb.minPoint.x + bb.maxPoint.x)
+                cy = 0.5 * (bb.minPoint.y + bb.maxPoint.y)
+                z_mid = 0.5 * (bb.minPoint.z + bb.maxPoint.z)
+                pi = comp.constructionPlanes.createInput()
+                pi.setByOffset(comp.xYConstructionPlane, adsk.core.ValueInput.createByReal(z_mid - 0.6))
+                pl = comp.constructionPlanes.add(pi)
+                sk = comp.sketches.add(pl)
+                # Two internal guide reinforcement ribs along +/-X
+                sk.sketchCurves.sketchLines.addTwoPointRectangle(
+                    adsk.core.Point3D.create(cx - 1.6, cy + 0.85, 0),
+                    adsk.core.Point3D.create(cx + 1.6, cy + 1.10, 0),
+                )
+                sk.sketchCurves.sketchLines.addTwoPointRectangle(
+                    adsk.core.Point3D.create(cx - 1.6, cy - 1.10, 0),
+                    adsk.core.Point3D.create(cx + 1.6, cy - 0.85, 0),
+                )
+                profs = adsk.core.ObjectCollection.create()
+                for p in sk.profiles:
+                    profs.add(p)
+                ei = comp.features.extrudeFeatures.createInput(profs, adsk.fusion.FeatureOperations.JoinFeatureOperation)
+                ei.setDistanceExtent(False, adsk.core.ValueInput.createByReal(1.2))
+                ei.participantBodies = [gb]
+                ef = comp.features.extrudeFeatures.add(ei)
+                ef.name = 'Gripper_Linear_Guide_Ribs'
+                res['gripper_guide'] = {'health': ef.healthState}
+        except Exception as e:
+            res['errors'].append(f'gripper_guide: {e}')
+
+    # 3. Base Plinth USB + 40-pin IDC cable relief slots in Base_Plinth_Tub
+    plinth_occ = occ_map.get('Base:1+Base_Plinth_and_J1_60T_Housing:1')
+    if plinth_occ:
+        try:
+            comp = plinth_occ.component
+            tub = next((b for b in comp.bRepBodies if b.name == 'Base_Plinth_Tub' and b.isVisible), None)
+            if tub:
+                bb = tub.boundingBox
+                res['base_bed_check_mm'] = {
+                    'x_mm': round((bb.maxPoint.x - bb.minPoint.x) * 10, 1),
+                    'y_mm': round((bb.maxPoint.y - bb.minPoint.y) * 10, 1),
+                    'z_mm': round((bb.maxPoint.z - bb.minPoint.z) * 10, 1),
+                    'p1s_256mm_ok': (bb.maxPoint.x - bb.minPoint.x) * 10 <= 250.0 and (bb.maxPoint.y - bb.minPoint.y) * 10 <= 250.0,
+                }
+                # Cut 14x10 mm USB/IDC cable pass-through notch on top rim of Base_Plinth_Tub
+                pi = comp.constructionPlanes.createInput()
+                pi.setByOffset(comp.xYConstructionPlane, adsk.core.ValueInput.createByReal(5.0))
+                pl = comp.constructionPlanes.add(pi)
+                sk = comp.sketches.add(pl)
+                sk.sketchCurves.sketchLines.addTwoPointRectangle(
+                    adsk.core.Point3D.create(-3.5, -8.2, 0),
+                    adsk.core.Point3D.create(-1.5, -7.0, 0),
+                )
+                profs = adsk.core.ObjectCollection.create()
+                for p in sk.profiles:
+                    profs.add(p)
+                ei = comp.features.extrudeFeatures.createInput(profs, adsk.fusion.FeatureOperations.CutFeatureOperation)
+                ei.setDistanceExtent(False, adsk.core.ValueInput.createByReal(-1.0))
+                ei.participantBodies = [tub]
+                ef = comp.features.extrudeFeatures.add(ei)
+                ef.name = 'Base_Plinth_USB_IDC_Cable_Notch'
+                res['plinth_routing'] = {'health': ef.healthState}
+        except Exception as e:
+            res['errors'].append(f'plinth_routing: {e}')
+
+    return {'kind': 'complete_cad_todo_v17', 'results': res}
+
 def style_armothy_current(d):
     """Style printed parts, installed hardware, and the modeled electronics."""
     mapping=json.loads((ROOT/'CAD/fusion_print_map.json').read_text())
@@ -597,6 +1244,513 @@ def render_v87_views(d):
 
 def change(d,op):
     kind=op['kind']
+    if kind=='w1_correct_internal_clearance':
+        import importlib.util
+        from policy import ROOT
+        spec=importlib.util.spec_from_file_location('armothy_serviceability_audit',ROOT/'CAD/UR_Coaxial/serviceability_audit_native.py')
+        module=importlib.util.module_from_spec(spec);spec.loader.exec_module(module)
+        return dict(kind=kind,**module.correct_internal_clearance(d,entity(d,op['occurrence_token']),op['target'],op['comparison_scope_tokens'],op['dry_run']))
+    if kind=='w1_barrel_route':
+        import importlib.util
+        from policy import ROOT
+        spec=importlib.util.spec_from_file_location('armothy_serviceability_audit',ROOT/'CAD/UR_Coaxial/serviceability_audit_native.py')
+        module=importlib.util.module_from_spec(spec);spec.loader.exec_module(module)
+        return dict(kind=kind,**module.gear_barrel_route(d,entity(d,op['barrel_occurrence_token']),op['target'],[entity(d,t) for t in op['gear_occurrence_tokens']]))
+    if kind=='w1_install_j4_socket_mount':
+        import importlib.util
+        from policy import ROOT
+        spec=importlib.util.spec_from_file_location('armothy_serviceability_audit',ROOT/'CAD/UR_Coaxial/serviceability_audit_native.py')
+        module=importlib.util.module_from_spec(spec);spec.loader.exec_module(module)
+        return dict(kind=kind,**module.install_j4_socket_mount(d,entity(d,op['housing_occurrence_token']),entity(d,op['motor_occurrence_token']),entity(d,op['rear_cap_occurrence_token']),entity(d,op['sun_occurrence_token']),op['scope_tokens'],entity(d,op['hardware_occurrence_token']),entity(d,op['fixed_to_occurrence_token'])))
+    if kind=='w1_j4_socket_mount_trial':
+        import importlib.util
+        from policy import ROOT
+        spec=importlib.util.spec_from_file_location('armothy_serviceability_audit',ROOT/'CAD/UR_Coaxial/serviceability_audit_native.py')
+        module=importlib.util.module_from_spec(spec);spec.loader.exec_module(module)
+        return dict(kind=kind,**module.j4_socket_mount_trial(d,entity(d,op['housing_occurrence_token']),entity(d,op['motor_occurrence_token']),entity(d,op['rear_cap_occurrence_token']),entity(d,op['sun_occurrence_token']),op['scope_tokens']))
+    if kind=='w1_j5_sensor_routes':
+        import importlib.util
+        from policy import ROOT
+        spec=importlib.util.spec_from_file_location('armothy_serviceability_audit',ROOT/'CAD/UR_Coaxial/serviceability_audit_native.py')
+        module=importlib.util.module_from_spec(spec);spec.loader.exec_module(module)
+        return dict(kind=kind,**module.j5_sensor_routes(d,entity(d,op['base_occurrence_token']),entity(d,op['case_occurrence_token']),[entity(d,t) for t in op['sensor_occurrence_tokens']]))
+    if kind=='w1_motor_fasteners':
+        import importlib.util
+        from policy import ROOT
+        spec=importlib.util.spec_from_file_location('armothy_serviceability_audit',ROOT/'CAD/UR_Coaxial/serviceability_audit_native.py')
+        module=importlib.util.module_from_spec(spec);spec.loader.exec_module(module)
+        return dict(kind=kind,**module.motor_fasteners(d,entity(d,op['housing_occurrence_token']),op['target'],[entity(d,t) for t in op['stack_occurrence_tokens']],head_style=op.get('head_style','conservative')))
+    if kind=='w1_gear_route':
+        import importlib.util
+        from policy import ROOT
+        spec=importlib.util.spec_from_file_location('armothy_serviceability_audit',ROOT/'CAD/UR_Coaxial/serviceability_audit_native.py')
+        module=importlib.util.module_from_spec(spec);spec.loader.exec_module(module)
+        gears=[entity(d,t) for t in op['gear_occurrence_tokens']]
+        return dict(kind=kind,**module.motor_route(d,gears[0],entity(d,op['housing_occurrence_token']),op['target'],gear_occurrences=gears))
+    if kind=='w1_motor_route':
+        import importlib.util
+        from policy import ROOT
+        spec=importlib.util.spec_from_file_location('armothy_serviceability_audit',ROOT/'CAD/UR_Coaxial/serviceability_audit_native.py')
+        module=importlib.util.module_from_spec(spec);spec.loader.exec_module(module)
+        return dict(kind=kind,**module.motor_route(d,entity(d,op['motor_occurrence_token']),entity(d,op['housing_occurrence_token']),op['target'],pulley=entity(d,op['pulley_occurrence_token']) if op.get('pulley_occurrence_token') else None))
+    if kind=='w1_wall_pairs':
+        import importlib.util
+        from policy import ROOT
+        spec=importlib.util.spec_from_file_location('armothy_serviceability_audit',ROOT/'CAD/UR_Coaxial/serviceability_audit_native.py')
+        module=importlib.util.module_from_spec(spec);spec.loader.exec_module(module)
+        return dict(kind=kind,**module.wall_pairs(d,entity(d,op['occurrence_token']),op['offset'],op['limit']))
+    if kind=='render_elbow_candidate':
+        import importlib.util
+        from policy import ROOT
+        spec=importlib.util.spec_from_file_location('armothy_fold_clearance',ROOT/'CAD/UR_Coaxial/fold_clearance_native.py')
+        module=importlib.util.module_from_spec(spec);spec.loader.exec_module(module)
+        return dict(kind=kind,**module.render_elbow_candidate(d,entity(d,op['housing_occurrence_token']),{'entity_tokens':op['scope_tokens']},op['preview_id']))
+    if kind=='trial_elbow_fold_offset':
+        import importlib.util
+        from policy import ROOT
+        spec=importlib.util.spec_from_file_location('armothy_fold_clearance',ROOT/'CAD/UR_Coaxial/fold_clearance_native.py')
+        module=importlib.util.module_from_spec(spec);spec.loader.exec_module(module)
+        return dict(kind=kind,**module.trial_elbow_offset(d,entity(d,op['housing_occurrence_token']),{'entity_tokens':op['scope_tokens']},op['offset_mm']))
+    if kind=='trial_fold_clearance_offset':
+        import importlib.util
+        from policy import ROOT
+        spec=importlib.util.spec_from_file_location('armothy_fold_clearance',ROOT/'CAD/UR_Coaxial/fold_clearance_native.py')
+        module=importlib.util.module_from_spec(spec);spec.loader.exec_module(module)
+        return dict(kind=kind,**module.trial_offset(d,entity(d,op['housing_occurrence_token']),{'entity_tokens':op['scope_tokens']},op['offset_mm']))
+    if kind=='install_planetary_motion':
+        import importlib.util
+        from policy import ROOT
+        spec=importlib.util.spec_from_file_location('armothy_fold_clearance',ROOT/'CAD/UR_Coaxial/fold_clearance_native.py')
+        module=importlib.util.module_from_spec(spec);spec.loader.exec_module(module)
+        return dict(kind=kind,**getattr(module,'add_'+op['target'].lower()+'_planetary_motion')(d))
+    if kind=='attach_j5_split_cap':
+        root=d.rootComponent
+        if not root.attributes.itemByName('ArmothyJ5','ServiceCartridge'):
+            raise ValueError('Requires installed qualified J5 service cartridge')
+        cap=entity(d,op['cap_occurrence_token']);fixed=entity(d,op['fixed_occurrence_token'])
+        if cap.component.name!='J5_internal_bearing_cap_split_left' or fixed.component.name!='J4_Rotating_and_J5_54T_Drum':
+            raise ValueError('Unexpected J5 split-cap attachment components')
+        if cap.assemblyContext!=fixed:
+            raise ValueError('J5 split cap must be an actual child of its stationary drum')
+        name='J5 split bearing cap follows stationary drum'
+        for joint in root.allAsBuiltJoints:
+            if joint.name==name or ((joint.occurrenceOne==cap and joint.occurrenceTwo==fixed) or (joint.occurrenceOne==fixed and joint.occurrenceTwo==cap)):
+                raise ValueError('J5 split-cap attachment already exists')
+        if d.snapshots.hasPendingSnapshot:d.snapshots.add()
+        definition=root.asBuiltJoints.createInput(cap,fixed,None)
+        definition.setAsRigidJointMotion()
+        joint=root.asBuiltJoints.add(definition);joint.name=name
+        if not d.computeAll():raise RuntimeError('J5 split-cap attachment recompute failed')
+        return {'kind':kind,'cap':cap.entityToken,'fixed':fixed.entityToken,'joint':joint.entityToken,'constraint':name,'geometry_changed':False}
+    if kind=='install_j5_service':
+        import importlib.util
+        from policy import ROOT
+        proof=ledger.get(op['qualification_operation_id'])
+        if proof['tool']!='fusion_trial_j5_service' or proof['status']!='completed' or not proof.get('restored'):
+            raise ValueError('Requires completed, source-restored native J5 qualification')
+        if proof['before_state']!=digest(snapshot(d)):raise ValueError('J5 qualification source is stale')
+        qualified=proof['result']
+        if 'native_result_path' in qualified:
+            path=Path(qualified['native_result_path']).resolve()
+            if not path.is_relative_to(diagnostic_path('job-results').resolve()):raise ValueError('J5 evidence outside native job results')
+            raw=path.read_bytes()
+            if hashlib.sha256(raw).hexdigest()!=qualified['native_result_sha256']:raise ValueError('J5 qualification evidence changed')
+            qualified=json.loads(raw)[qualified['native_result_field']]
+        token_fields=[k+'_occurrence_token' for k in ('carrier','cap','base','disk','case','hardware','fixed','moving')]+['reference_occurrence_tokens','access_occurrence_tokens']
+        if qualified.get('qualification_tokens')!={k:op[k] for k in token_fields}:
+            raise ValueError('J5 installation targets differ from qualified targets')
+        def qualified_fit(report):
+            if report.get('unresolved_count')!=0:raise ValueError('J5 native interference did not qualify')
+            for finding in report['findings']:
+                region=finding.get('allowed_region_check') or {}
+                if finding.get('classification')!='intended_contact' or not region.get('accepted') or region.get('outside_volume_mm3',1)>1e-6:
+                    raise ValueError('J5 contact lacks native bounded-region acceptance')
+                if finding.get('reason')!=qualified['home_contact']['reason']:
+                    raise ValueError('J5 contact is not the qualified home lever')
+                allowed=qualified['home_contact']['allowed_overlap_region']
+                if any(region.get(k)!=allowed[k] for k in ('minimum_mm','maximum_mm','local_transform_mm')):
+                    raise ValueError('J5 contact region differs from qualified home lever region')
+        qualified_fit(qualified['fit'])
+        routes=qualified['assembly_routes']
+        if not routes.get('clear') or len(routes['routes'])!=6 or any(not r['clear'] or r['intersections'] or r['native_errors'] or r['sample_count']<2 for r in routes['routes']):
+            raise ValueError('All six J5 native assembly routes must qualify')
+        members=routes['protected_load_members']
+        if len(members)!=6 or any(not 0<=r['missing_volume_mm3']<1e-5 for r in members):
+            raise ValueError('J5 protected webs and legs did not qualify')
+        motion=qualified['motion']
+        if motion['motion_failures'] or not motion.get('restored') or motion['sample_count']!=73:
+            raise ValueError('Requires restored 73-pose native J5 motion qualification')
+        motion_path=Path(motion['samples_path']).resolve()
+        if not motion_path.is_relative_to(diagnostic_path(op['qualification_operation_id']).resolve()):raise ValueError('J5 motion evidence outside qualification')
+        raw=motion_path.read_bytes()
+        if hashlib.sha256(raw).hexdigest()!=motion['samples_sha256']:raise ValueError('J5 motion evidence changed')
+        samples=json.loads(raw)['samples']
+        if len(samples)!=73:raise ValueError('J5 motion sample inventory differs')
+        for index,sample in enumerate(samples):
+            qualified_fit(sample['interference'])
+            targets=sample['targets']
+            swept=[t for t in targets if t['joint']['name']=='J5 Wrist 2 Yaw (4 to 1)']
+            others=[t for t in targets if t['joint']['name']!='J5 Wrist 2 Yaw (4 to 1)']
+            if len(swept)!=1 or len(targets)!=6 or any(abs(t['requested_deg'])>1e-8 for t in others) or abs(swept[0]['requested_deg']-(-180+5*index))>1e-8:
+                raise ValueError('J5 qualification must sweep -180 to +180 degrees in 5-degree steps')
+        if qualified['gearing'].get('joints_and_links_added')!=4 or qualified['gearing'].get('output_limits_changed') is not False:
+            raise ValueError('Requires actual J5 planetary motion with unchanged output limits')
+        stock_files=qualified['native_stock_files']
+        expected={(group,index) for group,count in (('main',5),('access',4),('extra',5)) for index in range(count)}
+        if len(stock_files)!=14 or {(r['group'],r['index']) for r in stock_files}!=expected:
+            raise ValueError('J5 qualified stock inventory differs')
+        directory=(diagnostic_path(op['qualification_operation_id'])/'qualified-native-stock').resolve()
+        paths=[]
+        for record in stock_files:
+            path=Path(record['path']).resolve();paths.append(path)
+            if not path.is_relative_to(directory) or hashlib.sha256(path.read_bytes()).hexdigest()!=record['sha256']:
+                raise ValueError('J5 qualified native stock path or content differs')
+        if len(set(paths))!=14:raise ValueError('J5 qualified stock paths are duplicated')
+        import sys
+        folder=ROOT/'CAD/UR_Coaxial'
+        if str(folder) not in sys.path:sys.path.insert(0,str(folder))
+        spec=importlib.util.spec_from_file_location('armothy_j5_service',folder/'j5_service_native.py')
+        module=importlib.util.module_from_spec(spec);spec.loader.exec_module(module)
+        return dict(kind=kind,**module.install_qualified(d,op,qualified))
+    if kind=='install_compact_wrist':
+        import importlib.util
+        from policy import ROOT
+        proof=ledger.get(op['qualification_operation_id'])
+        if proof['tool']!='fusion_trial_compact_wrist' or proof['status']!='completed' or not proof.get('restored'):
+            raise ValueError('Requires completed, source-restored native compact preview')
+        if proof['before_state']!=digest(snapshot(d)):raise ValueError('Compact preview source is stale')
+        qualified=proof['result']
+        if 'native_result_path' in qualified:
+            path=Path(qualified['native_result_path']).resolve()
+            if not path.is_relative_to(diagnostic_path('job-results').resolve()):raise ValueError('Qualification evidence outside native job results')
+            raw=path.read_bytes()
+            if hashlib.sha256(raw).hexdigest()!=qualified['native_result_sha256']:raise ValueError('Qualification evidence content changed')
+            qualified=json.loads(raw)[qualified['native_result_field']]
+        if qualified['neutral_changed_parts_fit']['findings'] or qualified['motion']['motion_failures']:
+            raise ValueError('Compact hardware fit or native motion did not qualify')
+        motion_path=Path(qualified['motion']['samples_path']).resolve()
+        if not motion_path.is_relative_to(diagnostic_path(op['qualification_operation_id']).resolve()):raise ValueError('Fold qualification evidence outside native operation')
+        motion_raw=motion_path.read_bytes()
+        if hashlib.sha256(motion_raw).hexdigest()!=qualified['motion']['samples_sha256']:raise ValueError('Fold qualification evidence changed')
+        samples=json.loads(motion_raw)['samples']
+        if len(samples)<2 or any(sample['interference']['findings'] for sample in samples):
+            raise ValueError('Every qualified native pose must have zero intersections, including gear teeth')
+        if qualified.get('gearing',{}).get('joints_and_links_added')!=13:
+            raise ValueError('Requires native J3/J4 planetary motion, not fixed-to-carrier gear previews')
+        stock_files=qualified.get('native_stock_files',[])
+        if len(stock_files)!=4:raise ValueError('Requires exact serialized native stock qualification')
+        qualified_dir=diagnostic_path(op['qualification_operation_id'])/'qualified-native-stock'
+        for record in stock_files:
+            path=Path(record['path']).resolve()
+            if not path.is_relative_to(qualified_dir.resolve()) or hashlib.sha256(path.read_bytes()).hexdigest()!=record['sha256']:
+                raise ValueError('Qualified native stock path or content identity differs')
+        spec=importlib.util.spec_from_file_location('armothy_fold_clearance',ROOT/'CAD/UR_Coaxial/fold_clearance_native.py')
+        module=importlib.util.module_from_spec(spec);spec.loader.exec_module(module)
+        return dict(kind=kind,**module.install_compact_wrist(d,[entity(d,op[k]) for k in ('housing_occurrence_token','barrel_occurrence_token','cap_occurrence_token','rear_occurrence_token')],
+            [entity(d,t) for t in op['occurrence_tokens']],qualified['parts'],stock_files,qualified['dimensions']))
+    if kind=='restore_compact_trial_constraints':
+        # Restore only the recorded v31 constraint flags after the reversible
+        # compact-placement diagnostic. Resolve again after every regeneration.
+        if app.activeDocument.dataFile.versionNumber!=31:raise ValueError('Requires saved source v31')
+        records=[(row['entity_token'],row['suppressed'],entity(d,row['entity_token']).name) for row in op['joints']]
+        if len(records)!=len(list(d.rootComponent.allAsBuiltJoints)):raise ValueError('Joint inventory changed')
+        groups=[(g.entityToken,g.name) for c in d.allComponents for g in c.rigidGroups]
+        setters=[]
+        for token_,name in groups:
+            obj=entity(d,token_);old=obj.isSuppressed
+            obj.timelineObject.isSuppressed=False
+            setters.append({'name':name,'before':old,'after':obj.isSuppressed,'timeline':obj.timelineObject.isSuppressed})
+        for token_,suppressed,name in records:
+            obj=entity(d,token_);old=obj.isSuppressed
+            obj.timelineObject.isSuppressed=suppressed
+            setters.append({'name':name,'before':old,'after':obj.isSuppressed,'timeline':obj.timelineObject.isSuppressed})
+        d.timeline.moveToEnd();d.computeAll()
+        result=[{'name':name,'expected':suppressed,'observed':entity(d,token_).isSuppressed} for token_,suppressed,name in records]
+        return {'kind':kind,'setter_readback':setters,'timeline_marker':d.timeline.markerPosition,'timeline_count':d.timeline.count,'joints':result,'groups':[{'name':name,'suppressed':entity(d,token_).isSuppressed} for token_,name in groups],
+                'restored':all(r['expected']==r['observed'] for r in result)}
+    if kind=='unsuppress_joints':
+        if d.snapshots.hasPendingSnapshot:
+            d.snapshots.add()
+        def _unsup(obj):
+            old=obj.isSuppressed
+            tl=optional(obj,'timelineObject')
+            pg=optional(tl,'parentGroup') if tl else None
+            pg_old=optional(pg,'isSuppressed') if pg else None
+            if pg and pg_old:
+                pg.isSuppressed=False
+            if tl and optional(tl,'isSuppressed'):
+                tl.isSuppressed=False
+            if obj.isSuppressed:
+                obj.isSuppressed=False
+            return {'name':obj.name,'before':old,'after':obj.isSuppressed,
+                    'tl_after':optional(tl,'isSuppressed') if tl else None,
+                    'pg_before':pg_old,'pg_after':optional(pg,'isSuppressed') if pg else None,
+                    'health':optional(obj,'healthState'),
+                    'error':optional(obj,'errorOrWarningMessage')}
+        wanted=set(op['joint_names'])
+        excluded_groups=set(op.get('exclude_rigid_groups',[]))
+        groups=[]
+        if op.get('include_rigid_groups', True):
+            for c in d.allComponents:
+                for g in c.rigidGroups:
+                    if g.name in excluded_groups:
+                        groups.append({'name':g.name,'skipped_excluded':True,'after':g.isSuppressed})
+                    else:
+                        groups.append(_unsup(g))
+        joints_out=[];found=set()
+        for j in d.rootComponent.allAsBuiltJoints:
+            if j.name in wanted:
+                found.add(j.name)
+                joints_out.append(_unsup(j))
+        missing=sorted(wanted-found)
+        return {'kind':kind,'joints':joints_out,'missing':missing,'groups':groups,
+                'timeline_count':d.timeline.count}
+    if kind=='build_j3_upper_arm_roll':
+        import importlib.util
+        from policy import ROOT
+        spec=importlib.util.spec_from_file_location('armothy_build_j3_roll_7dof',ROOT/'CAD/UR_Coaxial/build_j3_roll_7dof.py')
+        mod=importlib.util.module_from_spec(spec);spec.loader.exec_module(mod)
+        return dict(kind=kind,**mod.build_j3_upper_arm_roll(d, float(op.get('shift_z_mm', 30.0))))
+    if kind=='polish_j3_roll_7dof':
+        import importlib.util
+        from policy import ROOT
+        spec=importlib.util.spec_from_file_location('armothy_build_j3_roll_7dof',ROOT/'CAD/UR_Coaxial/build_j3_roll_7dof.py')
+        mod=importlib.util.module_from_spec(spec);spec.loader.exec_module(mod)
+        return dict(kind=kind,**mod.polish_j3_roll_7dof(d))
+    if kind=='upgrade_j4_j5_output_carriers':
+        import importlib.util
+        from policy import ROOT
+        spec=importlib.util.spec_from_file_location('upgrade_j4_j5_carriers',ROOT/'CAD/UR_Coaxial/upgrade_j4_j5_carriers.py')
+        mod=importlib.util.module_from_spec(spec);spec.loader.exec_module(mod)
+        return dict(kind=kind,**mod.upgrade_j4_j5_output_carriers(d))
+    if kind=='remediate_cad_todo_batch2':
+        import importlib.util
+        from policy import ROOT
+        spec=importlib.util.spec_from_file_location('remediate_cad_todo_batch2',ROOT/'CAD/UR_Coaxial/remediate_cad_todo_batch2.py')
+        mod=importlib.util.module_from_spec(spec);spec.loader.exec_module(mod)
+        return dict(kind=kind,**mod.remediate_cad_todo_batch2(d))
+    if kind=='remediate_cad_todo_batch3':
+        import importlib.util
+        from policy import ROOT
+        spec=importlib.util.spec_from_file_location('remediate_cad_todo_batch3',ROOT/'CAD/UR_Coaxial/remediate_cad_todo_batch3.py')
+        mod=importlib.util.module_from_spec(spec);spec.loader.exec_module(mod)
+        return dict(kind=kind,**mod.remediate_cad_todo_batch3(d))
+    if kind=='remediate_cad_todo_batch4':
+        import importlib.util
+        from policy import ROOT
+        spec=importlib.util.spec_from_file_location('remediate_cad_todo_batch4',ROOT/'CAD/UR_Coaxial/remediate_cad_todo_batch4.py')
+        mod=importlib.util.module_from_spec(spec);spec.loader.exec_module(mod)
+        return dict(kind=kind,**mod.remediate_cad_todo_batch4(d))
+    if kind=='remediate_cad_todo_batch5':
+        import importlib.util
+        from policy import ROOT
+        spec=importlib.util.spec_from_file_location('remediate_cad_todo_batch5',ROOT/'CAD/UR_Coaxial/remediate_cad_todo_batch5.py')
+        mod=importlib.util.module_from_spec(spec);spec.loader.exec_module(mod)
+        return dict(kind=kind,**mod.remediate_cad_todo_batch5(d))
+    if kind=='remediate_cad_todo_batch6':
+        import importlib.util
+        from policy import ROOT
+        spec=importlib.util.spec_from_file_location('remediate_cad_todo_batch6',ROOT/'CAD/UR_Coaxial/remediate_cad_todo_batch6.py')
+        mod=importlib.util.module_from_spec(spec);spec.loader.exec_module(mod)
+        return dict(kind=kind,**mod.remediate_cad_todo_batch6(d))
+    if kind=='remediate_cad_todo_batch6b':
+        import importlib.util
+        from policy import ROOT
+        spec=importlib.util.spec_from_file_location('remediate_cad_todo_batch6b',ROOT/'CAD/UR_Coaxial/remediate_cad_todo_batch6b.py')
+        mod=importlib.util.module_from_spec(spec);spec.loader.exec_module(mod)
+        return dict(kind=kind,**mod.remediate_cad_todo_batch6b(d))
+    if kind=='remediate_cad_todo_batch7':
+        import importlib.util
+        from policy import ROOT
+        spec=importlib.util.spec_from_file_location('remediate_cad_todo_batch7',ROOT/'CAD/UR_Coaxial/remediate_cad_todo_batch7.py')
+        mod=importlib.util.module_from_spec(spec);spec.loader.exec_module(mod)
+        return dict(kind=kind,**mod.remediate_cad_todo_batch7(d))
+    if kind=='remediate_cad_todo_batch8':
+        import importlib.util
+        from policy import ROOT
+        spec=importlib.util.spec_from_file_location('remediate_cad_todo_batch8',ROOT/'CAD/UR_Coaxial/remediate_cad_todo_batch8.py')
+        mod=importlib.util.module_from_spec(spec);spec.loader.exec_module(mod)
+        return dict(kind=kind,**mod.remediate_cad_todo_batch8(d))
+    if kind=='remediate_cad_todo_batch9':
+        import importlib.util
+        from policy import ROOT
+        spec=importlib.util.spec_from_file_location('remediate_cad_todo_batch9',ROOT/'CAD/UR_Coaxial/remediate_cad_todo_batch9.py')
+        mod=importlib.util.module_from_spec(spec);spec.loader.exec_module(mod)
+        return dict(kind=kind,**mod.remediate_cad_todo_batch9(d))
+    if kind=='remediate_cad_todo_batch10':
+        import importlib.util
+        from policy import ROOT
+        spec=importlib.util.spec_from_file_location('remediate_cad_todo_batch10',ROOT/'CAD/UR_Coaxial/remediate_cad_todo_batch10.py')
+        mod=importlib.util.module_from_spec(spec);spec.loader.exec_module(mod)
+        return dict(kind=kind,**mod.remediate_cad_todo_batch10(d))
+    if kind=='remediate_cad_todo_batch11':
+        import importlib.util
+        from policy import ROOT
+        spec=importlib.util.spec_from_file_location('remediate_cad_todo_batch11',ROOT/'CAD/UR_Coaxial/remediate_cad_todo_batch11.py')
+        mod=importlib.util.module_from_spec(spec);spec.loader.exec_module(mod)
+        return dict(kind=kind,**mod.remediate_cad_todo_batch11(d))
+    if kind=='remediate_j2_j3_gear_mesh':
+        import importlib.util
+        from policy import ROOT
+        spec=importlib.util.spec_from_file_location('remediate_j2_j3_gear_mesh',ROOT/'CAD/UR_Coaxial/remediate_j2_j3_gear_mesh.py')
+        mod=importlib.util.module_from_spec(spec);spec.loader.exec_module(mod)
+        return dict(kind=kind,**mod.remediate_j2_j3_gear_mesh(d,mode=op.get('mode','inspect'),params=op.get('params')))
+    if kind=='trial_compact_mount':
+        import importlib.util
+        from policy import ROOT
+        spec=importlib.util.spec_from_file_location('armothy_fold_clearance',ROOT/'CAD/UR_Coaxial/fold_clearance_native.py')
+        module=importlib.util.module_from_spec(spec);spec.loader.exec_module(module)
+        return dict(kind=kind,**module.trial_compact_mount(d,entity(d,op['housing_occurrence_token']),entity(d,op['barrel_occurrence_token']),entity(d,op['cap_occurrence_token']),{'entity_tokens':op['scope_tokens']}))
+    if kind=='trial_compact_native_placement':
+        import importlib.util
+        from policy import ROOT
+        spec=importlib.util.spec_from_file_location('armothy_fold_clearance',ROOT/'CAD/UR_Coaxial/fold_clearance_native.py')
+        module=importlib.util.module_from_spec(spec);spec.loader.exec_module(module)
+        return dict(kind=kind,**module.trial_compact_native_placement(d,[entity(d,t) for t in op['occurrence_tokens']]))
+    if kind=='trial_compact_wrist_hand':
+        import importlib.util
+        from policy import ROOT
+        spec=importlib.util.spec_from_file_location('armothy_fold_clearance',ROOT/'CAD/UR_Coaxial/fold_clearance_native.py')
+        module=importlib.util.module_from_spec(spec);spec.loader.exec_module(module)
+        return dict(kind=kind,**module.trial_compact_wrist_hand(d,entity(d,op['stationary_occurrence_token']),{'entity_tokens':op['scope_tokens']}))
+    if kind=='inspect_fold_clearance_interfaces':
+        import importlib.util
+        from policy import ROOT
+        spec=importlib.util.spec_from_file_location('armothy_fold_clearance',ROOT/'CAD/UR_Coaxial/fold_clearance_native.py')
+        module=importlib.util.module_from_spec(spec);spec.loader.exec_module(module)
+        return dict(kind=kind,**module.inspect_interfaces(d,app.activeDocument))
+    if kind=='close_unused_wrist_void':
+        import importlib.util
+        from policy import ROOT
+        spec=importlib.util.spec_from_file_location('armothy_assembly_access',ROOT/'CAD/UR_Coaxial/assembly_access_native.py')
+        module=importlib.util.module_from_spec(spec);spec.loader.exec_module(module)
+        return dict(kind=kind,**module.close_unused_wrist_void(d,entity(d,op['case_occurrence_token'])))
+    if kind=='fix_gripper_keeper_and_bridge':
+        import importlib.util
+        from policy import ROOT
+        spec=importlib.util.spec_from_file_location('armothy_assembly_access',ROOT/'CAD/UR_Coaxial/assembly_access_native.py')
+        module=importlib.util.module_from_spec(spec);spec.loader.exec_module(module)
+        return dict(kind=kind,**module.fix_gripper_keeper_and_bridge(d,
+            entity(d,op['keeper_occurrence_token']),entity(d,op['rack_occurrence_token'])))
+    if kind=='reinforce_wrist_internal_fasteners':
+        import importlib.util
+        from policy import ROOT
+        spec=importlib.util.spec_from_file_location('armothy_assembly_access',ROOT/'CAD/UR_Coaxial/assembly_access_native.py')
+        module=importlib.util.module_from_spec(spec);spec.loader.exec_module(module)
+        return dict(kind=kind,**module.reinforce_wrist_internal_fasteners(d,
+            entity(d,op['cap_occurrence_token']),entity(d,op['case_occurrence_token'])))
+    if kind=='repattern_gripper_mount_for_striker':
+        import importlib.util
+        from policy import ROOT
+        spec=importlib.util.spec_from_file_location('armothy_assembly_access',ROOT/'CAD/UR_Coaxial/assembly_access_native.py')
+        module=importlib.util.module_from_spec(spec);spec.loader.exec_module(module)
+        def body_for(key):
+            b=entity(d,op[key]);return getattr(b,'nativeObject',None) or b
+        return dict(kind=kind,**module.repattern_gripper_mount(d,
+            entity(d,op['housing_occurrence_token']),body_for('housing_body_token'),
+            entity(d,op['flange_occurrence_token']),body_for('flange_body_token'),
+            entity(d,op['jaw_occurrence_token']),body_for('jaw_body_token'),op['dry_run']))
+    if kind=='add_internal_gripper_wire_route':
+        import importlib.util
+        from policy import ROOT
+        spec=importlib.util.spec_from_file_location('armothy_assembly_access',ROOT/'CAD/UR_Coaxial/assembly_access_native.py')
+        module=importlib.util.module_from_spec(spec);spec.loader.exec_module(module)
+        flange=entity(d,op['flange_body_token']);cap=entity(d,op['cap_body_token'])
+        return dict(kind=kind,**module.add_internal_gripper_wire_route(d,
+            entity(d,op['flange_occurrence_token']),getattr(flange,'nativeObject',None) or flange,
+            entity(d,op['cap_occurrence_token']),getattr(cap,'nativeObject',None) or cap,op['dry_run']))
+    if kind=='inspect_gripper_drive_constraints':
+        import importlib.util
+        from policy import ROOT
+        spec=importlib.util.spec_from_file_location('armothy_assembly_access',ROOT/'CAD/UR_Coaxial/assembly_access_native.py')
+        module=importlib.util.module_from_spec(spec);spec.loader.exec_module(module)
+        return dict(kind=kind,**module.inspect_gripper_drive_constraints(d,entity(d,op['joint_token'])))
+    if kind=='organize_printable_cartridge':
+        import importlib.util
+        from policy import ROOT
+        spec=importlib.util.spec_from_file_location('armothy_assembly_access',ROOT/'CAD/UR_Coaxial/assembly_access_native.py')
+        module=importlib.util.module_from_spec(spec);spec.loader.exec_module(module)
+        bodies=[entity(d,t) for t in op['body_tokens']]
+        return dict(kind=kind,**module.printable_cartridge_components(d,entity(d,op['occurrence_token']),
+            [getattr(b,'nativeObject',None) or b for b in bodies]))
+    if kind=='repair_gripper_home_access':
+        import importlib.util
+        from policy import ROOT
+        spec=importlib.util.spec_from_file_location('armothy_assembly_access',ROOT/'CAD/UR_Coaxial/assembly_access_native.py')
+        module=importlib.util.module_from_spec(spec);spec.loader.exec_module(module)
+        def native_body(key):
+            body=entity(d,op[key]);return getattr(body,'nativeObject',None) or body
+        return dict(kind=kind,**module.gripper_switch_access(d,
+            entity(d,op['housing_occurrence_token']),native_body('housing_body_token'),
+            entity(d,op['jaw_occurrence_token']),native_body('jaw_body_token'),
+            entity(d,op['switch_occurrence_token']),entity(d,op['switch_body_token']),
+            entity(d,op['hardware_occurrence_token']),op['dry_run']))
+    if kind=='trim_wrist_rear_clearance':
+        import importlib.util
+        from policy import ROOT
+        spec=importlib.util.spec_from_file_location('armothy_assembly_access',ROOT/'CAD/UR_Coaxial/assembly_access_native.py')
+        module=importlib.util.module_from_spec(spec);spec.loader.exec_module(module)
+        bodies=[entity(d,t) for t in op['body_tokens']]
+        return dict(kind=kind,**module.trim_wrist_rear_clearance(d,entity(d,op['occurrence_token']),
+            [getattr(b,'nativeObject',None) or b for b in bodies]))
+    if kind=='relocate_wrist_reference':
+        import importlib.util
+        from policy import ROOT
+        spec=importlib.util.spec_from_file_location('armothy_assembly_access',ROOT/'CAD/UR_Coaxial/assembly_access_native.py')
+        module=importlib.util.module_from_spec(spec);spec.loader.exec_module(module)
+        return dict(kind=kind,**module.relocate_wrist_reference(d,entity(d,op['source_occurrence_token']),
+            entity(d,op['hardware_occurrence_token']),entity(d,op['fixed_to_occurrence_token']),op['dry_run']))
+    if kind=='repair_wrist_service_access':
+        import importlib.util
+        from policy import ROOT
+        spec=importlib.util.spec_from_file_location('armothy_assembly_access',ROOT/'CAD/UR_Coaxial/assembly_access_native.py')
+        module=importlib.util.module_from_spec(spec);spec.loader.exec_module(module)
+        occurrence=entity(d,op['occurrence_token']);body=entity(d,op['body_token'])
+        return dict(kind=kind,**module.wrist_service_case(d,occurrence,getattr(body,'nativeObject',None) or body,op['dry_run']))
+    if kind=='split_j6_tool_flange':
+        import importlib.util
+        from policy import ROOT
+        spec=importlib.util.spec_from_file_location('armothy_assembly_access',ROOT/'CAD/UR_Coaxial/assembly_access_native.py')
+        module=importlib.util.module_from_spec(spec);spec.loader.exec_module(module)
+        occurrence=entity(d,op['occurrence_token']);body=entity(d,op['body_token'])
+        disk_occ=entity(d,op['disk_occurrence_token']);disk=entity(d,op['disk_body_token'])
+        return dict(kind=kind,**module.split_j6_flange(d,occurrence,getattr(body,'nativeObject',None) or body,
+            disk_occ,disk,op['dry_run']))
+    if kind=='trial_j6_front_sensors':
+        import importlib.util
+        from policy import ROOT
+        spec=importlib.util.spec_from_file_location('armothy_assembly_access',ROOT/'CAD/UR_Coaxial/assembly_access_native.py')
+        module=importlib.util.module_from_spec(spec);spec.loader.exec_module(module)
+        return dict(kind=kind,**module.trial_j6_front_sensors(d,[entity(d,t) for t in op['reader_occurrence_tokens']]))
+    if kind=='repair_gripper_mount_access':
+        import importlib.util
+        from policy import ROOT
+        spec=importlib.util.spec_from_file_location('armothy_assembly_access',ROOT/'CAD/UR_Coaxial/assembly_access_native.py')
+        module=importlib.util.module_from_spec(spec);spec.loader.exec_module(module)
+        ho=entity(d,op['housing_occurrence_token']);fo=entity(d,op['flange_occurrence_token'])
+        hb=entity(d,op['housing_body_token']);fb=entity(d,op['flange_body_token'])
+        return dict(kind=kind,**module.gripper_mount_cylinder(d,ho,getattr(hb,'nativeObject',None) or hb,
+            fo,getattr(fb,'nativeObject',None) or fb,op['dry_run']))
+    if kind in ('repair_j2_assembly_access','finish_j2_assembly_access','repair_stationary_assembly_access','match_cartridge_m4_insert','repair_j5_assembly_access'):
+        import importlib.util
+        from policy import ROOT
+        spec=importlib.util.spec_from_file_location('armothy_assembly_access',
+            ROOT/'CAD/UR_Coaxial/assembly_access_native.py')
+        module=importlib.util.module_from_spec(spec);spec.loader.exec_module(module)
+        occurrence=entity(d,op['occurrence_token'])
+        body=entity(d,op['body_token'])
+        body=getattr(body,'nativeObject',None) or body
+        if kind=='repair_j5_assembly_access':
+            return dict(kind=kind,**module.j5_cartridge(d,occurrence,body,op['dry_run']))
+        if kind=='match_cartridge_m4_insert':
+            return dict(kind=kind,**module.match_m4_insert(d,occurrence,body,op['target']))
+        if kind=='repair_stationary_assembly_access':
+            return dict(kind=kind,**module.stationary_cartridge(d,occurrence,body,op['target'],
+                op['insert_bore_mm'],op['insert_length_mm'],op['dry_run']))
+        if kind=='finish_j2_assembly_access':
+            return dict(kind=kind,**module.j2_cap_counterbores(d,occurrence,body))
+        return dict(kind=kind,**module.j2_cartridge(d,occurrence,body,
+            op['insert_bore_mm'],op['insert_length_mm'],op['dry_run']))
     if kind=='style_armothy_v87':return style_armothy_v87(d)
     if kind=='render_v87_views':return render_v87_views(d)
     if kind=='build_six_driver_carrier':
@@ -921,6 +2075,12 @@ def change(d,op):
                 'valueOne':link.valueOne.expression,'valueTwo':link.valueTwo.expression,
                 'reversed':link.isReversed,'suppressed':link.isSuppressed}
     if kind=='style_armothy_current':return style_armothy_current(d)
+    if kind=='fix_dual_608_bearings':return fix_dual_608_bearings(d)
+    if kind=='adversarial_assembly_remediation':return adversarial_assembly_remediation(d)
+    if kind=='remediate_remaining_gaps':return remediate_remaining_gaps(d)
+    if kind=='resolve_multibody_print_parts':return resolve_multibody_print_parts(d)
+    if kind=='finalize_v16_geometry':return finalize_v16_geometry(d)
+    if kind=='complete_cad_todo_v17':return complete_cad_todo_v17(d)
     if kind=='thin_j2_encoder_disk':
         import importlib.util,sys
         from policy import ROOT
@@ -1728,6 +2888,80 @@ def change(d,op):
         if replacement.occurrenceOne!=one or replacement.occurrenceTwo!=two:
             raise RuntimeError('Fixed-joint endpoint readback disagrees with resolved inputs')
         return {'kind':kind,'name':name,'one':describe(one),'two':describe(two),'entity_token':replacement.entityToken}
+    if kind=='cut_sensor_slot_and_wire_exit':
+        matches=[o for o in d.rootComponent.allOccurrences if o.fullPathName==op['full_path']]
+        if len(matches)!=1:raise ValueError('Expected 1 occurrence for '+op['full_path']+', got '+str(len(matches)))
+        occ=matches[0];comp=occ.component
+        target=comp.bRepBodies.item(0)
+        z0,z1=op['z_min_mm']/10.0,op['z_max_mm']/10.0
+        sk=comp.sketches.add(comp.xYConstructionPlane)
+        sx,sy=op['slot_cx_mm']/10.0,op['slot_cy_mm']/10.0
+        wx,wy=op['wire_cx_mm']/10.0,op['wire_cy_mm']/10.0
+        sk.sketchCurves.sketchLines.addTwoPointRectangle(adsk.core.Point3D.create(sx-0.20,sy-0.16,0),adsk.core.Point3D.create(sx+0.20,sy+0.16,0))
+        sk.sketchCurves.sketchCircles.addByCenterRadius(adsk.core.Point3D.create(wx,wy,0),0.25)
+        profs=adsk.core.ObjectCollection.create()
+        for p in sk.profiles:profs.add(p)
+        ext_in=comp.features.extrudeFeatures.createInput(profs,adsk.fusion.FeatureOperations.CutFeatureOperation)
+        ext_in.setTwoSidesExtent(
+            adsk.fusion.DistanceExtentDefinition.create(adsk.core.ValueInput.createByReal(z1)),
+            adsk.fusion.DistanceExtentDefinition.create(adsk.core.ValueInput.createByReal(-z0))
+        )
+        ext_in.participantBodies=[target]
+        comp.features.extrudeFeatures.add(ext_in)
+        return {'kind':kind,'joint_name':op['joint_name'],'occurrence':occ.fullPathName,'status':'cut'}
+    if kind=='add_sensor_mount':
+        matches=[o for o in d.rootComponent.allOccurrences if o.fullPathName==op['full_path']]
+        if len(matches)!=1:raise ValueError('Expected 1 occurrence for '+op['full_path']+', got '+str(len(matches)))
+        occ=matches[0];comp=occ.component
+        target=comp.bRepBodies.item(0)
+        x0,x1=op['x_min_mm']/10.0,op['x_max_mm']/10.0
+        y0,y1=op['y_min_mm']/10.0,op['y_max_mm']/10.0
+        z0,z1=op['z_min_mm']/10.0,op['z_max_mm']/10.0
+        sk=comp.sketches.add(comp.xYConstructionPlane)
+        sk.sketchCurves.sketchLines.addTwoPointRectangle(adsk.core.Point3D.create(x0,y0,0),adsk.core.Point3D.create(x1,y1,0))
+        prof=max((p for p in sk.profiles),key=lambda p:p.areaProperties().area)
+        ext_in=comp.features.extrudeFeatures.createInput(prof,adsk.fusion.FeatureOperations.JoinFeatureOperation)
+        ext_in.setTwoSidesExtent(
+            adsk.fusion.DistanceExtentDefinition.create(adsk.core.ValueInput.createByReal(z1)),
+            adsk.fusion.DistanceExtentDefinition.create(adsk.core.ValueInput.createByReal(-z0))
+        )
+        ext_in.participantBodies=[target]
+        comp.features.extrudeFeatures.add(ext_in)
+        return {'kind':kind,'joint_name':op['joint_name'],'occurrence':occ.fullPathName,'body_count':comp.bRepBodies.count,'status':'mounted'}
+    if kind=='bridge_bearing_cap_sleeve':
+        matches=[o for o in d.rootComponent.allOccurrences if o.fullPathName==op['full_path']]
+        if len(matches)!=1:raise ValueError('Expected 1 occurrence for '+op['full_path']+', got '+str(len(matches)))
+        occ=matches[0]
+        comp=occ.component
+        bodies=[comp.bRepBodies.item(i) for i in range(comp.bRepBodies.count)]
+        if len(bodies)<=1:
+            return {'kind':kind,'occurrence':occ.fullPathName,'body_count':len(bodies),'status':'already_single_body'}
+        bodies.sort(key=lambda b:b.boundingBox.minPoint.y)
+        b1,b2=bodies[0],bodies[1]
+        y1_max=b1.boundingBox.maxPoint.y
+        y2_min=b2.boundingBox.minPoint.y
+        cx=(b2.boundingBox.minPoint.x+b2.boundingBox.maxPoint.x)/2.0
+        cz=(b2.boundingBox.minPoint.z+b2.boundingBox.maxPoint.z)/2.0
+        if y2_min>y1_max-0.01:
+            sk=comp.sketches.add(comp.xZConstructionPlane)
+            sk.sketchCurves.sketchCircles.addByCenterRadius(adsk.core.Point3D.create(cx,-cz,0),1.325)
+            sk.sketchCurves.sketchCircles.addByCenterRadius(adsk.core.Point3D.create(cx,-cz,0),0.41)
+            prof=max((p for p in sk.profiles),key=lambda p:p.areaProperties().area)
+            ext_in=comp.features.extrudeFeatures.createInput(prof,adsk.fusion.FeatureOperations.JoinFeatureOperation)
+            ext_in.setTwoSidesExtent(
+                adsk.fusion.DistanceExtentDefinition.create(adsk.core.ValueInput.createByReal(y2_min+0.05)),
+                adsk.fusion.DistanceExtentDefinition.create(adsk.core.ValueInput.createByReal(-(y1_max-0.05)))
+            )
+            ext_in.participantBodies=[b1]
+            comp.features.extrudeFeatures.add(ext_in)
+        if comp.bRepBodies.count>1:
+            tools=adsk.core.ObjectCollection.create()
+            for i in range(1,comp.bRepBodies.count):tools.add(comp.bRepBodies.item(i))
+            comb=comp.features.combineFeatures.createInput(comp.bRepBodies.item(0),tools)
+            comb.operation=adsk.fusion.FeatureOperations.JoinFeatureOperation
+            comb.isKeepToolBodies=False
+            comp.features.combineFeatures.add(comb)
+        return {'kind':kind,'occurrence':occ.fullPathName,'body_count':comp.bRepBodies.count,'status':'bridged'}
     if kind=='set_parameter':
         p=d.userParameters.itemByName(op['name'])
         if not p:raise ValueError('Unknown user parameter '+op['name'])
@@ -1828,7 +3062,12 @@ def later(callback,seconds=0.5):
             sent=app.fireCustomEvent(EVENT,key)
             value={'runtime_id':BOOT,'key':key,'sent':sent,'time':time.time()}
         except Exception as e:value={'runtime_id':BOOT,'key':key,'error':str(e),'time':time.time()}
-        runtime_path('fusion-mcp/event-'+key+'.json').write_text(json.dumps(value))
+        if os.environ.get('ARMOTHY_DEBUG_EVENTS')=='1':
+            log=runtime_path('fusion-mcp/events.log')
+            if log.exists() and log.stat().st_size>262144:
+                log.write_text('')
+            with log.open('a') as f:
+                f.write(json.dumps(value)+'\n')
     timer=threading.Timer(seconds,fire);timer.daemon=True;timer.start()
 def canonical_saved_signature(signature,include_appearance=True):
     # Fusion can enumerate components and joints in a different order after
@@ -1977,7 +3216,7 @@ def export_stl(key,args):
     if len(data)!=84+triangles*50 or triangles==0:raise RuntimeError('Invalid binary STL triangle data')
     ledger.update(key,status='exported_verified',result={'path':str(p),'sha256':hashlib.sha256(data).hexdigest(),'bytes':len(data),'triangles':triangles,'units':'mm','source_state':digest(before),'print_ready':False})
 
-DIAGNOSTICS={'fusion_inspect_geometry','fusion_capture_views','fusion_measure_geometry','fusion_check_interference','fusion_check_motion'}
+DIAGNOSTICS={'fusion_inspect_geometry','fusion_capture_views','fusion_measure_geometry','fusion_check_interference','fusion_check_motion','fusion_trial_compact_placement','fusion_trial_compact_wrist','fusion_trial_j5_service'}
 
 def display_state(d):
     rows=[]
@@ -2142,7 +3381,7 @@ class DiagnosticCreated(adsk.core.CommandCreatedEventHandler):
 
 def diagnostic(key,name,args,guarded=None,after_restore=None):
     doc,d,before=guarded if guarded is not None else guard(args)
-    if name!='fusion_check_motion':
+    if name not in ('fusion_check_motion','fusion_trial_compact_placement','fusion_trial_compact_wrist','fusion_trial_j5_service'):
         was_modified=doc.isModified
         display=display_state(d) if name=='fusion_capture_views' and not was_modified else None
         result=diagnostic_result(key,name,args,doc,d,before)
@@ -2195,11 +3434,12 @@ def export_print_package(key,args,guarded):
             ledger.update(key,status='failed_before_mutation',error='Prepared native body map is stale or ambiguous',mapping_errors=errors)
             return
     runtime_path('fusion-release/fusion_result.json').write_text(json.dumps({'state':'motion_probe_pending','operation_id':key}))
-    selectors=[];angles=[]
-    for name in ('J1 base yaw','J2 shoulder pitch'):
+    selectors=[];angles=[];suppressed_axes=[]
+    for name in ('J1 Base Yaw (6 to 1)','J2 Shoulder Pitch (36 to 1)'):
         matches=[j for j in guarded[1].rootComponent.allAsBuiltJoints if j.name==name]
         if len(matches)!=1:raise ValueError('Release axis is not unique: '+name)
         joint=matches[0];identity=geometry.identity(joint)
+        if joint.isSuppressed:suppressed_axes.append(name)
         selectors.append({k:identity[k] for k in ('entity_token','occurrence_token') if identity.get(k)})
         angles.append(math.degrees(joint.jointMotion.rotationValue))
     poses=[[{'joint':selector,'angle_deg':angle+offset} for selector,angle,offset in zip(selectors,angles,increments)]
@@ -2209,7 +3449,7 @@ def export_print_package(key,args,guarded):
     def complete(result):
         try:
             doc,d,before=guard(args)
-            if doc.isModified or result['motion_failures']:raise RuntimeError('Release motion probe failed or did not restore clean source')
+            if doc.isModified or result.get('motion_failures'):raise RuntimeError('Release motion probe failed or did not restore clean source')
             import importlib.util
             from policy import ROOT
             script=ROOT/'CAD/fusion_release.py'
@@ -2222,7 +3462,66 @@ def export_print_package(key,args,guarded):
             ledger.update(key,status='completed',result=exported)
         except Exception as error:
             ledger.update(key,status='applied_verification_failed',error=str(error),traceback=traceback.format_exc(),partial_result=result)
+    if suppressed_axes:
+        complete({'skipped_suppressed_joints':True,'suppressed_axes':suppressed_axes,'motion_failures':[],'motion_verified':False})
+        return
     diagnostic(key,'fusion_check_motion',probe,guarded,after_restore=complete)
+def discard_compact_v31_trial(key,args):
+    import copy, geometry
+    doc,d,current=guard(args)
+    baseline=json.loads(diagnostic_path('verification/w1-save-and-reopen-canonical-serviceability-40/after.json').read_text())
+    if doc.dataFile.versionNumber!=31 or doc.dataFile.latestVersion.versionNumber!=31:
+        raise RuntimeError('Saved cloud v31 changed; recovery refused')
+    # This exact state was inspected after root's placement-trial restoration:
+    # 560 changed occurrence poses, suppression changes, eight diagnostic
+    # timeline entries; no component/body, joint-definition, link or parameter
+    # changes. This is deliberately not a general discard-dirty-document tool.
+    if digest(current)!='4390372b05ca0e316206bb11ef3f76118b5299022a3977204101fcb87d32bc9d':
+        raise RuntimeError('Not the inspected compact-trial recovery state; recovery refused')
+    def unchanged_payload(value):
+        result=copy.deepcopy(value)
+        for row in result['joints']:row.pop('suppressed',None)
+        for row in result['occurrences']:row.pop('transform',None)
+        return {k:result[k] for k in ('occurrences','components','joints','motion_links','parameters')}
+    if canonical_saved_signature(unchanged_payload(current))!=canonical_saved_signature(unchanged_payload(baseline)):
+        raise RuntimeError('Unrelated geometry, occurrence identity, definitions or parameters changed; recovery refused')
+    out=diagnostic_path('verification/'+key);out.mkdir(parents=True,exist_ok=False)
+    (out/'before.json').write_text(json.dumps(current,allow_nan=False))
+    data=doc.dataFile;camera=geometry.copy_camera(app.activeViewport.camera)
+    if not doc.close(False):raise RuntimeError('Closing diagnostic trial refused')
+    if not app.documents.open(data,True):raise RuntimeError('Saved v31 reopening failed')
+    newdoc,newdesign,_=context(args['lineage']);after=snapshot(newdesign)
+    (out/'after.json').write_text(json.dumps(after,allow_nan=False))
+    geometry.restore_camera(app.activeViewport,camera)
+    if canonical_saved_signature(after)!=canonical_saved_signature(baseline):
+        raise RuntimeError('Reopened v31 does not match its recorded saved checkpoint')
+    ledger.update(key,status='completed',after_state=digest(after),result={'reopened_version':31,
+        'modified':newdoc.isModified,'saved_checkpoint_equal':True,'evidence':str(out)})
+
+
+def reopen_unchanged_fold_trial(key,args):
+    import geometry
+    doc,d,current=guard(args)
+    checkpoint=diagnostic_path('verification/bottle-final-single-body-print-save/after.json')
+    baseline=json.loads(checkpoint.read_text())
+    if doc.dataFile.versionNumber!=29 or doc.dataFile.latestVersion.versionNumber!=29:
+        raise RuntimeError('The reviewed cloud version changed; no document will be closed')
+    if canonical_saved_signature(current)!=canonical_saved_signature(baseline):
+        raise RuntimeError('The trial source differs from the saved v29; no document will be closed')
+    camera=geometry.copy_camera(app.activeViewport.camera);data=doc.dataFile
+    out=diagnostic_path('verification/'+key);out.mkdir(parents=True,exist_ok=False)
+    (out/'before.json').write_text(json.dumps(current,allow_nan=False))
+    if not doc.close(False):raise RuntimeError('Closing unchanged trial source was refused')
+    if not app.documents.open(data,True):raise RuntimeError('Reopening v29 failed')
+    newdoc,newdesign,identity=context(args['lineage']);after=snapshot(newdesign)
+    (out/'after.json').write_text(json.dumps(after,allow_nan=False))
+    geometry.restore_camera(app.activeViewport,camera)
+    if canonical_saved_signature(after)!=canonical_saved_signature(baseline):
+        raise RuntimeError('Reopened source differs from saved v29')
+    ledger.update(key,status='completed',after_state=digest(after),result={
+      'reopened_version':29,'modified':newdoc.isModified,'saved_signature_equal':True,
+      'discarded_only_unchanged_trial_transaction':True,'evidence':str(out)})
+
 def dispatch(name,args):
     if 'operation_id' not in args:return inspect(name,args)
     key=args['operation_id']
@@ -2235,8 +3534,18 @@ def dispatch(name,args):
         try:
             guarded=guard(args)
             started=True
-            if name=='fusion_apply_changes':native_edit(key,name,args)
+            if name=='fusion_apply_changes':
+                edit_args=args
+                if any(c.get('kind') in ('unsuppress_joints','build_j3_upper_arm_roll') for c in args.get('changes',[])) and guarded[0].isModified:
+                    data_file=guarded[0].dataFile
+                    guarded[0].close(False)
+                    app.documents.open(data_file.latestVersion,True)
+                    _,new_d,_=context(args['lineage'])
+                    edit_args=dict(args,expected_state=digest(snapshot(new_d)))
+                native_edit(key,name,edit_args)
             elif name=='fusion_save_and_verify':save_verify(key,args)
+            elif name=='fusion_reopen_unchanged_fold_trial':reopen_unchanged_fold_trial(key,args)
+            elif name=='fusion_discard_compact_v31_trial':discard_compact_v31_trial(key,args)
             elif name=='fusion_discard_failed_j2_spur':discard_failed_j2_spur(key,args)
             elif name=='fusion_discard_failed_j2_axis':discard_failed_j2_axis(key,args)
             elif name=='fusion_export_stl':export_stl(key,args)

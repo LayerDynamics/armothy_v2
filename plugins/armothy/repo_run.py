@@ -9,7 +9,10 @@ sys.dont_write_bytecode=True
 from policy import ROOT,configure_environment,runtime_path,within_repo,diagnostic_path
 
 def profile(registrations=()):
-    rules='(version 1) (allow default) (deny file-write*) (allow file-write* (subpath '+json.dumps(str(ROOT))+') (subpath '+json.dumps(str(diagnostic_path()))+'))'
+    rules='(version 1) (allow default) (deny file-write*) (allow file-write* (subpath '+json.dumps(str(ROOT))+'))'
+    diag=diagnostic_path()
+    if not diag.is_relative_to(ROOT):
+        rules+=' (allow file-write* (subpath '+json.dumps(str(diag))+'))'
     for destination in registrations:
         rules+=' (allow file-write* (literal '+json.dumps(str(destination))+'))'
     return rules+' (allow file-write-data (literal "/dev/null") (literal "/dev/tty"))'

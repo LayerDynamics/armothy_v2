@@ -1,10 +1,9 @@
-"""Prepare and install a Fusion-derived Armothy print package.
+"""Prepare and publish the current six-joint native STEP print package.
 
-Run ``prepare`` before CAD/fusion_release.py in Fusion. Re-slice every Orca
-job from staged Fusion STLs, then run ``finalize``. When the user owns slicing,
-``install-stls`` publishes only native inputs and marks sliced jobs as pending.
-Application staging stays under .armothy-runtime/fusion-release; STL-only
-publication backups follow the host evidence policy.
+Run prepare, then CAD/fusion_release.py in Fusion. Use install-steps for
+user-owned slicing, or slice_current.py and finalize for qualified Orca jobs.
+Legacy STL actions remain available only for historical manifests.
+Application staging stays under .armothy-runtime/fusion-release.
 """
 
 import hashlib
@@ -63,7 +62,7 @@ def finalize():
     receipt_path = STAGE / "fusion_export_receipt.json"
     receipt = json.loads(receipt_path.read_text())
     files = expected_files(manifest)
-    if receipt.get("lineage") != "urn:adsk.wipprod:dm.lineage:3ghvB-S8TNO4ylNcq4uktw":
+    if receipt.get("lineage") != "urn:adsk.wipprod:dm.lineage:tXvFzZ6FQ9S5XOHQdrGMWA":
         raise RuntimeError("Wrong Fusion lineage")
     if receipt.get("reopened") is not True or receipt.get("motion_verified") is not True:
         raise RuntimeError("Missing saved-reopen or J1/J2 motion proof")
@@ -145,7 +144,7 @@ def install_stls():
     manifest=json.loads(MANIFEST.read_text())
     receipt=json.loads((STAGE/'fusion_export_receipt.json').read_text())
     files=expected_files(manifest)
-    if (receipt.get('lineage')!='urn:adsk.wipprod:dm.lineage:3ghvB-S8TNO4ylNcq4uktw'
+    if (receipt.get('lineage')!='urn:adsk.wipprod:dm.lineage:tXvFzZ6FQ9S5XOHQdrGMWA'
             or receipt.get('reopened') is not True or receipt.get('motion_verified') is not True
             or receipt.get('mesh_units')!='mm' or set(receipt.get('parts',{}))!=files):
         raise RuntimeError('Incomplete native STL export provenance')
@@ -186,8 +185,175 @@ def install_stls():
         '\nOrca files unchanged; complete print release awaits user slicing. Backup:',backup)
 
 
+# STEP is the production schema. Legacy entry points remain available for old receipts.
+legacy_prepare, legacy_finalize = prepare, finalize
+
+
+def prepare_steps():
+    """Validate export identities, without requiring the exports being requested.
+
+    Published hashes and geometry are checked by install_steps/check_current after
+    native export. Requiring them here prevents adding a new printable part.
+    """
+    manifest = json.loads(MANIFEST.read_text())
+    mapping = json.loads(MAPPING.read_text())
+    rows = manifest.get('step_by_part')
+    if not isinstance(rows, dict) or not rows or not isinstance(mapping, dict):
+        raise RuntimeError('Native export requires nonempty STEP rows and a mapping')
+    archive = within_repo(MANIFEST.parent / manifest['source_native_export'])
+    if archive.suffix != '.f3d':
+        raise RuntimeError('Invalid native assembly archive')
+    parts = {}
+    identities = set()
+    archives = {archive.name}
+    for row in rows.values():
+        if (not isinstance(row, dict) or not isinstance(row.get('file'), str)
+                or not row['file'] or type(row.get('quantity')) is not int
+                or row['quantity'] <= 0):
+            raise RuntimeError('Invalid STEP row or print quantity')
+        source = within_repo(MANIFEST.parent / row['file'])
+        identity = mapping.get(source.name)
+        if (not isinstance(identity, dict)
+                or not isinstance(identity.get('step_file'), str)
+                or within_repo(ROOT / identity['step_file']) != source):
+            raise RuntimeError('Missing or mismatched native mapping: ' + source.name)
+        if source.suffix != '.step' or source.name in parts:
+            raise RuntimeError('Invalid or duplicate STEP filename: ' + source.name)
+        native = (identity.get('occurrence'), identity.get('body'))
+        if any(not isinstance(value, str) or not value.strip() for value in native):
+            raise RuntimeError('Missing native occurrence/body: ' + source.name)
+        if native in identities:
+            raise RuntimeError('Duplicate native occurrence/body: ' + source.name)
+        identities.add(native)
+        for key in ('quantity', 'filament_group'):
+            if key in identity and identity[key] != row.get(key):
+                raise RuntimeError('Mismatched native mapping ' + key + ': ' + source.name)
+        if identity.get('f3d_file') is not None:
+            if not isinstance(identity['f3d_file'], str) or not identity['f3d_file']:
+                raise RuntimeError('Invalid native archive: ' + source.name)
+            native_archive = within_repo(ROOT / identity['f3d_file'])
+            if native_archive.suffix != '.f3d' or native_archive.name in archives:
+                raise RuntimeError('Invalid or duplicate native archive: ' + source.name)
+            archives.add(native_archive.name)
+        parts[source.name] = identity
+    if set(mapping) != set(parts):
+        raise RuntimeError('Native mapping and requested STEP files differ')
+    grouped = [part for group in manifest.get('groups', []) for part in group['parts']]
+    if len(grouped) != len(rows) or set(grouped) != set(rows):
+        raise RuntimeError('Plate groups must cover every STEP part exactly once')
+    for key, expected in (('unique_part_files', len(rows)),
+                          ('total_printed_pieces', sum(row['quantity'] for row in rows.values()))):
+        if key in manifest and manifest[key] != expected:
+            raise RuntimeError('Inconsistent manifest ' + key)
+    STAGE.mkdir(parents=True, exist_ok=True)
+    request = {'mode': 'export', 'schema': 'step', 'parts': parts,
+               'archive': archive.name}
+    (WORK / 'request.json').write_text(json.dumps(request, indent=2) + '\n')
+    print('Prepared native STEP and slicing-mesh export:', len(parts), 'parts')
+
+
+def install_steps(*, sliced=False):
+    """Install a complete native export, rolling back if package validation fails."""
+    manifest = json.loads(MANIFEST.read_text())
+    mapping = json.loads(MAPPING.read_text())
+    receipt = json.loads((STAGE / 'fusion_export_receipt.json').read_text())
+    files = {Path(row['file']).name for row in manifest['step_by_part'].values()}
+    if (receipt.get('schema') != 'step' or receipt.get('lineage') !=
+            'urn:adsk.wipprod:dm.lineage:tXvFzZ6FQ9S5XOHQdrGMWA'
+            or receipt.get('reopened') is not True
+            or (sliced and receipt.get('motion_verified') is not True)
+            or not isinstance(receipt.get('motion_verified'), bool)
+            or set(receipt.get('parts', {})) != files):
+        raise RuntimeError('Incomplete native STEP export provenance')
+    archive = within_repo(MANIFEST.parent / manifest['source_native_export'])
+    if digest(STAGE / archive.name) != receipt['fusion_export_sha256']:
+        raise RuntimeError('Staged native archive changed')
+    replacements = {archive: STAGE / archive.name}
+    for row in manifest['step_by_part'].values():
+        target = within_repo(MANIFEST.parent / row['file'])
+        part = receipt['parts'][target.name]
+        if (part['version_id'] != receipt['version_id'] or
+                digest(STAGE / target.name) != part['step_sha256']):
+            raise RuntimeError('Staged STEP differs from native receipt: ' + target.name)
+        row['sha256'] = part['step_sha256']
+        mapping[target.name]['sha256'] = part['step_sha256']
+        replacements[target] = STAGE / target.name
+        native_archive=mapping[target.name].get('f3d_file')
+        if native_archive:
+            archive_target=within_repo(ROOT/native_archive)
+            if (part.get('f3d_file')!=archive_target.name or
+                    digest(STAGE/archive_target.name)!=part.get('f3d_sha256')):
+                raise RuntimeError('Staged native part archive differs from receipt: '+target.name)
+            replacements[archive_target]=STAGE/archive_target.name
+            mapping[target.name]['f3d_sha256']=part['f3d_sha256']
+    jobs = json.loads((STAGE / 'orca_slice_receipt.json').read_text()) if sliced else {}
+    expected_jobs = set()
+    for group in manifest['groups']:
+        name = group.get('file', group['plate_group'] + '.3mf')
+        if Path(name).name != name or not name.endswith('.3mf'):
+            raise RuntimeError('Invalid Orca filename')
+        if sliced:
+            expected_jobs.add(name)
+            job = jobs.get(name, {})
+            inputs = {Path(manifest['step_by_part'][part]['file']).name:
+                      manifest['step_by_part'][part]['sha256'] for part in group['parts']}
+            if (job.get('input_steps') != inputs or job.get('sliced') is not True or
+                    job.get('version_number') != receipt['version_number'] or
+                    job.get('sha256') != digest(STAGE / name)):
+                raise RuntimeError('Orca job lacks current STEP provenance: ' + name)
+            group.update(file=name, sha256=job['sha256'],
+                         embedded_gcode_plates=job['embedded_gcode_plates'], release_status='sliced_verified')
+            replacements[within_repo(MANIFEST.parent / name)] = STAGE / name
+        else:
+            group['release_status'] = 'ready_for_orca_step_slicing'
+    if sliced and set(jobs) != expected_jobs:
+        raise RuntimeError('Orca receipt does not cover exactly the current groups')
+    status = 'sliced_verified' if sliced else 'awaiting_user_slicing'
+    manifest.update(status=status, fusion_export_sha256=receipt['fusion_export_sha256'],
+                    fusion_release={**receipt, 'status': status, 'orca_jobs': jobs})
+    for target, value in ((MANIFEST, manifest), (MAPPING, mapping)):
+        source = STAGE / ('installed-' + target.name)
+        source.write_text(json.dumps(value, indent=2) + '\n')
+        replacements[target] = source
+    backup = diagnostic_path('release-backups/steps-' + str(time.time_ns()))
+    backup.mkdir(parents=True)
+    existed = {}
+    for target in replacements:
+        within_repo(target)
+        existed[target] = target.exists()
+        if target.exists():
+            saved = backup / target.relative_to(ROOT)
+            saved.parent.mkdir(parents=True, exist_ok=True)
+            shutil.copy2(target, saved)
+    try:
+        for target, source in replacements.items():
+            target.parent.mkdir(parents=True, exist_ok=True)
+            shutil.copy2(source, target)
+        check(require_sliced=sliced)
+    except BaseException:
+        for target in replacements:
+            if existed[target]:
+                shutil.copy2(backup / target.relative_to(ROOT), target)
+            else:
+                target.unlink(missing_ok=True)
+        raise
+    print('Installed', len(files), 'STEP files;', status)
+
+
+def prepare():
+    if 'step_by_part' in json.loads(MANIFEST.read_text()):
+        return prepare_steps()
+    return legacy_prepare()
+
+
+def finalize():
+    if 'step_by_part' in json.loads(MANIFEST.read_text()):
+        return install_steps(sliced=True)
+    return legacy_finalize()
+
+
 if __name__ == "__main__":
-    actions={'prepare':prepare,'finalize':finalize,'install-stls':install_stls}
+    actions={'prepare':prepare,'finalize':finalize,'install-stls':install_stls,'install-steps':install_steps}
     if len(sys.argv)!=2 or sys.argv[1] not in actions:
-        raise SystemExit('Usage: python3 tools/release_package.py prepare|finalize|install-stls')
+        raise SystemExit('Usage: python3 tools/release_package.py prepare|finalize|install-steps|install-stls')
     actions[sys.argv[1]]()

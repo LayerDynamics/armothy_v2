@@ -16,7 +16,7 @@ import uuid
 import venv
 import xml.etree.ElementTree as ET
 
-from policy import ROOT,configure_environment,runtime_path,within_repo,diagnostic_path
+from policy import ROOT,configure_environment,preferred_python312,runtime_path,within_repo,diagnostic_path
 from toolkit_inventory import REPOSITORIES,native_entries,registration_plan,active_app
 
 STATE=diagnostic_path('installation/state.json')
@@ -248,9 +248,9 @@ def environment(name):
     for binary in (path/'bin').glob('python*') if (path/'bin').exists() else ():
         if binary.is_file() and not binary.is_symlink():binary.unlink()
     if not python.exists() or not list((path/'lib').glob('python*/site-packages/pip')):
-        base=Path(sys._base_executable).resolve()
-        # Invoke the resolved interpreter, not ~/.local/bin's relocation alias:
-        # otherwise pyvenv.cfg points at an empty stdlib prefix (/install).
+        base=preferred_python312()
+        # Invoke the canonical resolved Python 3.12 interpreter with --symlinks so
+        # all repo virtualenvs stay consistent.
         subprocess.run([str(base),'-B','-m','venv','--symlinks',str(path)],check=True,cwd=ROOT)
     return python
 
@@ -258,7 +258,7 @@ def pip(python,*requirements):
     name='toolkit-nerf.lock' if python.parent.parent.name=='360fusionnerf' else 'toolkit-stltosolid.lock'
     lock=ROOT/'plugins/armothy'/name
     constraints=['--constraint',str(lock)] if lock.is_file() else []
-    subprocess.run([str(python),'-B','-m','pip','install','--disable-pip-version-check',*constraints,*requirements],check=True,cwd=ROOT)
+    subprocess.run([str(python),'-B','-m','pip','install','--no-cache-dir','--disable-pip-version-check',*constraints,*requirements],check=True,cwd=ROOT)
 
 def stage_research():
     stage=runtime_path('toolkit/research/360FusionNeRF')
@@ -304,7 +304,7 @@ def preflight():
     for path in __import__('toolkit_inventory').thread_sources():ET.parse(path)
     return registration_plan()
 
-def configure_clients():
+def configure_clients(include_stltosolid=False):
     skills=[]
     for name in ('fusion-assembly-guide','fusion-parts-editor'):
         source=ROOT/'plugins/armothy/skills'/name;target=ROOT/'.agents/skills'/name
@@ -319,10 +319,13 @@ def configure_clients():
     if begin in text:
         start=text.index(begin);stop=text.index(end,start)+len(end);text=text[:start]+text[stop:]
     elif '[mcp_servers.stltosolid]' in text:raise RuntimeError('Existing stltosolid config needs explicit merge')
-    q=json.dumps
-    block=f'''{begin}
+    block=''
+    stltosolid_py=runtime_path('toolkit/environments/stltosolid')/'bin/python'
+    if include_stltosolid or stltosolid_py.is_file():
+        q=json.dumps
+        block=f'''{begin}
 [mcp_servers.stltosolid]
-command = {q(str(runtime_path('venv/bin/python')))}
+command = {q(str(runtime_path('venv')/'bin/python'))}
 args = ["-B", {q(str(ROOT/'plugins/armothy/stltosolid_launch.py'))}]
 cwd = {q(str(ROOT))}
 enabled = true
@@ -330,28 +333,51 @@ startup_timeout_sec = 60
 tool_timeout_sec = 300
 {end}
 '''
-    path.write_text(text.rstrip()+'\n\n'+block)
+        path.write_text(text.rstrip()+'\n\n'+block)
+    else:
+        path.write_text(text.rstrip()+'\n')
+    # Keep .gemini/settings.json aligned with stltosolid opt-in state.
+    gemini_path=ROOT/'.gemini/settings.json'
+    if gemini_path.is_file():
+        gdoc=json.loads(gemini_path.read_text())
+        servers=gdoc.setdefault('mcpServers',{})
+        if include_stltosolid or stltosolid_py.is_file():
+            servers['stltosolid']={
+                'command':str(runtime_path('venv')/'bin/python'),
+                'args':['-B',str(ROOT/'plugins/armothy/stltosolid_launch.py')],
+                'cwd':str(ROOT),
+                'timeout':300000,
+            }
+        else:
+            servers.pop('stltosolid',None)
+        gemini_path.write_text(json.dumps(gdoc,indent=2)+'\n')
     return {'skills':skills,'config':str(path),'block':block}
 
 def main():
-    parser=argparse.ArgumentParser()
+    parser=argparse.ArgumentParser(description='Optional Armothy toolkit installer (heavy environments 360FusionNeRF and stlToSolid are opt-in via --names).')
     parser.add_argument('action',choices=['plan','install','dependencies','verify','uninstall'])
-    parser.add_argument('--names',nargs='*',choices=REPOSITORIES)
+    parser.add_argument('--names',nargs='*',choices=REPOSITORIES,help='Opt-in toolkit environments to install (e.g. --names stlToSolid 360FusionNeRF)')
     args=parser.parse_args();configure_environment()
     if args.action=='uninstall':uninstall();return
     plan=preflight()
-    if args.action=='plan':print(json.dumps({'repositories':list(REPOSITORIES),'registrations':plan},indent=2));return
+    if args.action=='plan':print(json.dumps({'repositories':list(REPOSITORIES),'opt_in_environments':['stlToSolid','360FusionNeRF'],'registrations':plan},indent=2));return
     if args.action=='dependencies':
-        result=install_dependencies(set(args.names or REPOSITORIES))
+        if not args.names:
+            print(json.dumps({'skipped':True,'reason':'Heavy toolkit environments (stlToSolid, 360FusionNeRF) are opt-in; pass --names stlToSolid and/or --names 360FusionNeRF to install them.'},indent=2))
+            return
+        result=install_dependencies(set(args.names))
         path=diagnostic_path('installation/dependencies.json');path.parent.mkdir(parents=True,exist_ok=True)
         old=json.loads(path.read_text()) if path.exists() else {};old.update(result);path.write_text(json.dumps(old,indent=2))
+        if 'stlToSolid' in result:
+            configure_clients(include_stltosolid=True)
         print(json.dumps(result,indent=2));return
     if args.action=='install':
         entries=stage_native();state=register(plan)
-        state['clients']=configure_clients()
-        state['dependencies']=install_dependencies(set(REPOSITORIES))
+        requested=set(args.names or ())
+        state['dependencies']=install_dependencies(requested) if requested else {}
+        state['clients']=configure_clients(include_stltosolid='stlToSolid' in requested)
         state['native_entries']=entries;STATE.write_text(json.dumps(state,indent=2))
-        print(json.dumps({'registered':len(plan),'repositories':len(REPOSITORIES),'state':str(STATE),'live_qualification':'required'},indent=2));return
+        print(json.dumps({'registered':len(plan),'repositories':len(REPOSITORIES),'opt_in_installed':sorted(requested),'state':str(STATE),'live_qualification':'required'},indent=2));return
     state=json.loads(STATE.read_text())
     errors=verification_errors(state)
     print(json.dumps({'registration_verified':not errors,'errors':errors,'live_qualification':'separate required gate'},indent=2))
