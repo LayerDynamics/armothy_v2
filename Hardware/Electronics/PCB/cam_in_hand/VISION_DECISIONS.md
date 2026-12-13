@@ -1,4 +1,19 @@
-# Vision design decisions · 2026-12-12
+# Armothy Vision · split design decisions
+
+**H4 optical wrist · engineering hold.** Thermal imaging is removed from the product requirements. Keep the direct OV9281, VL53L9CX, ESP32-P4 and OH3 stereo. [H4 board and schematic](hand_H4/README.md) pass saved and refilled DRC with parity and schematic ERC. H3 is the preserved simulation and electrical baseline. Its thermal gates remain applicable to H3 replays only. H4 optical replay is experimental. Firmware, assembly and cross-device registration remain unqualified. No release or ordering.
+
+The proposed replacement is an [LSM6DSO](https://www.st.com/resource/en/datasheet/lsm6dso.pdf) six-axis IMU. The rear placement at (189, 90) mm is a simulation candidate. Investigate reusing the former U30 I²C controller on U1 pads 2 and 3 with suitable pull-ups, independent of U40. Verify interrupts, clock mapping, supply decoupling, mounting strain and the actual sensor-to-wrist transform before designating a populated part. An IMU provides body rates and specific force. Absolute position, target contact and slip require other evidence.
+
+[Wrist motion replay](host/wrist_motion.py) compares integrated trial gyro rotation with forward kinematics over each stereo interval. The 416 Hz H3 simulation sample uses exact poses and ideal rates from a common physics engine. Require measured calibration, noise, bias and independent validation for hardware. Existing H3 results below retain their original scope.
+
+
+[Active boards and source files](SPLIT_PCB.md) · **Engineering hold** · Keep the incompatible routed VIS-B disconnected.
+
+OH3 uses direct OV9281 sensors and commercial CLA021-LCP holders. Keep CIL914 provisional. Reject the 2 mm locking ring because the nominal gap is 0.745 mm. Qualify a barrel adhesive or alternate holder before locking focus. Leave the proposed additional CSI ground stitch out pending robust channel evidence. Revision a185e4db relocates existing vias to separate sensor openings from via copper. Reject Economic PCBA for OH3. Standard requires panelization and a controlled sensor profile. See [assembly limits](overhead_OV9281_M12/README.md#s01-assembly-process-selection). Historical H3 replaced H2.2 for the hand. Its original plan was to retain the ESP32-P4 and use a direct OV9281 on the annulus with separate forward ToF and thermal apertures. The H3 lens remains undecided. No motion limits change.
+
+Use bilateral block matching for OH3 by default. Local full-search replay meets the proposed compute intervals with the ideal fisheye. Retain SGBM for explicit comparisons and historical wrist replay. Keep S07 open for target-host latency, motion, small features and ambiguous texture tests. See [host benchmark](host/README.md).
+
+## Historical single-wrist baseline
 
 **Active PCB work** — [Hand and overhead designs](SPLIT_PCB.md) are on engineering hold. Earlier single-wrist plans and results below are historical comparisons.
 

@@ -15,8 +15,8 @@ All electronics components below are modeled in `Electronics:1` and `Hardware:1`
 | **ESP32 DevKit (38-pin)** | 1 | Real-time `10 kHz` motion controller (`armothy-esp32-v4`, `460800` baud USB-Serial) |
 | **A4988 Stepper Motor Driver** | 6 | Red carrier, `35 V 2 A`, `1/16` microstepping, with heatsink (`J1–J6`) |
 | **ULN2003 Driver Board** | 1 | `5 V` unipolar half-step driver for `24BYJ-48` gripper (`100 ms` auto-coil-off) |
-| **Star GND & Power Bus Block** | 1 | Common ground and `24 V / 5 V / 3.3 V` distribution block |
-| **VMOT 100 µF / 35 V Cap Bank** | 1 | Bulk electrolytic decoupling next to the 6× A4988 drivers |
+| **Armothy 6-DOF Carrier PCB v1.0 (`Armothy_Carrier_PCB_v2`)** | 1 | `144 × 88 mm` 2-layer KiCad 10 carrier board (`Hardware/Electronics/PCB/armothy_carrier/`, `B.Cu` solid `/GND` pour); integrates star-GND + `24 V / 5 V / 3.3 V` power distribution, `ESP32` (`U1A/U1B`) & `6× A4988` (`A1L–A6R`) sockets, Pi 5 40-pin IDC (`J5`), `6×` 2P `5.08 mm` power terminals (`J1–J4, J34, J35`), JST-XH motor/sensor/switch/E-Stop headers (`J6–J33, J36`), `SMBJ26A` TVS (`D1`), rail LEDs (`D2–D4`), and `100 nF` decoupling (`C7–C19`); supersedes discrete Star GND & Power Bus Block |
+| **VMOT 100 µF / 50 V Cap Bank (`C1–C6`, on Carrier PCB v1.0)** | 6 | Bulk electrolytic decoupling (`100 µF / 50 V`, `Ø8 × 11.5 mm`, `3.5 mm` pitch, LCSC `C346971`) populated on Carrier PCB v1.0 next to the 6× A4988 drivers (`600 µF` total, `> 2×` derating above `24 V` + `SMBJ26A` `42.1 V` max clamp margin) |
 | **ADXL345 Accelerometer** | 2 | I2C-1 on Pi 5: `0x53` (base plinth) and `0x1D` (upper arm) |
 
 ## Actuators, Internal Sensors & Bearings (`Hardware:1`)

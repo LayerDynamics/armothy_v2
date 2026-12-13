@@ -1,4 +1,28 @@
-# Armothy Vision A5 and VIS-B · engineering plan
+# Armothy Vision · OH3 and H3
+
+[Active boards and source files](SPLIT_PCB.md) · **Engineering hold** · Keep the incompatible routed VIS-B disconnected.
+
+Qualify a fixed overhead global-shutter pair with a calibrated 42 mm nominal baseline and an independent hand camera with triangular camera, active range and thermal placement around the gripper drive. Each PCB retains its embedded ESP. Require 60 VGA pairs/s and 15 full-resolution pairs/s with measured exposure midpoint separation ≤100 µs. Measure useful stereo depth across the installed workspace. The 200 mm hand target does not set overhead focus. Map each hand integration window to the overhead clock and measured wrist pose. Withhold fusion when motion or timing uncertainty exceeds the spatial budget.
+
+Use the S-series entries in the register and verification matrix for split-specific findings. Retain the original performance, electrical, acquisition, manufacturing and safety tests where applicable. Repeat them against the installed split product. No historical pass transfers automatically.
+
+## S08 · Active gripper orientation and trajectory tracking — OPEN
+
+- [ ] Evaluate one LED at the gripper's local top and a pair at its bottom, rigidly attached to the rotating housing independently of H3. Determine roll from the asymmetric pattern in monochrome. Test whether a single visible group can be identified reliably. Withhold ambiguous poses.
+- [ ] Compare opposite sides against a single visible triangular cluster or repeated uniquely identifiable groups. Test both eyes through wrist rotation, 0–40 mm jaw travel, motion blur, changing illumination and occlusion. Check mounting, power, exposure, reflections and interference with ranging and thermal imaging.
+- [ ] Calibrate the lights to the tool center point. Fuse timestamped observations with joint feedback and hand measurements. Measure pose and prediction errors against independent ground truth at 10, 25, 50 and 100 ms. Report losses and reacquisition. Preserve motion-control isolation.
+
+Initial opposite-side simulation found all three lights visible to both eyes in 0 of 1,917 sampled poses for each tested arrangement. [The replay check](host/README.md#optional-overhead-wrist-marker-check) rejects one or two visible lights. With three visible asymmetric lights, 1.5 mm transverse conflicts were vetoed or withheld, while 1.5 mm axial errors frequently escaped detection. Partial tracking and prediction remain open. No LED layout is approved. See [S08](VISION_REMEDIATION_TRACKER.csv) and [V-S08](VISION_VERIFICATION_MATRIX.csv).
+
+## S09 · Local grasp positioning with separate viewing distances — OPEN
+
+Direct stereo points covered 5.28–39.07% of the simulated central hand region across 12 combinations. A complete sensor record can still miss the local 2 mm p95 goal. Keep the hand range estimate diagnostic. The [two-distance replay](host/README.md#separate-overhead-and-hand-distances) includes separate motion, range and area coverage checks.
+
+- [ ] Calibrate the actual receiver and hand camera axes to the tool center point and test common range bias at several temperatures.
+- [ ] Verify the global-to-local handoff on measured flat, stepped, reflective and partly occluded targets at 200 mm during approach. Report positioning error, rejected measurements and valid workspace coverage separately.
+- [ ] Keep unsupported locations unavailable and compare every accepted estimate against independent metrology.
+
+## Historical single-wrist baseline
 
 **Active PCB work** — [Hand and overhead designs](SPLIT_PCB.md) are on engineering hold. Earlier single-wrist plans and results below are historical comparisons.
 

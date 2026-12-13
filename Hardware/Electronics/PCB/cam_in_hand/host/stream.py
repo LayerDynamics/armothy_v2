@@ -10,8 +10,15 @@ import zlib
 
 HEADER = struct.Struct('<4sBBHIIIIQIIIIII')
 VALID, MIDPOINT, PRECISION = 1, 2, 4
-LEFT, RIGHT, RANGE, THERMAL, CALIBRATION, HEALTH, RANGE_L9 = range(1, 8)
+LEFT, RIGHT, RANGE, THERMAL, CALIBRATION, HEALTH, RANGE_L9, HAND_IMAGE = range(1, 9)
 RANGE_SHAPES = {RANGE: (8,8), RANGE_L9: (42,54)}
+DISCONNECT = 9  # Host archive only. Never accept this type from USB.
+STREAM_GAP = 10  # Host-only decoder loss, without a confirmed disconnect.
+OH4_RGB = 11  # VGA centre crop, RGB888, independent exposure window
+
+
+def valid_id(value):
+    return type(value) is int and 1 <= value <= 0xffffffff
 
 
 @dataclass(frozen=True)
@@ -36,54 +43,119 @@ def encode(r):
 
 
 class Decoder:
-    def __init__(self):
+    def __init__(self, *, archive=False):
+        self.archive = archive
         self.buf = bytearray()
         self.stats = Counter()
+        self.recovering = False
 
-    def feed(self, chunk):
+    def feed(self, chunk, *, report_loss=False):
+        """Optionally yield None at the start of each damaged byte region."""
         self.buf.extend(chunk)
-        while len(self.buf) >= HEADER.size:
+        while len(self.buf) >= 4:
             if not self.buf.startswith(b'AVIS'):
                 k = self.buf.find(b'AVIS')
                 k = k if k >= 0 else len(self.buf)-3
                 self.stats['discarded_bytes'] += k
                 del self.buf[:k]
+                if report_loss and not self.recovering:
+                    self.recovering = True
+                    yield None
                 continue
+            if len(self.buf) < HEADER.size:
+                return
             magic, ver, kind, flags, *fields = HEADER.unpack_from(self.buf)
             size, crc, reserved, check = fields[-4:]
             image_size = 1280*800 if flags & PRECISION else 640*480
-            sizes = {LEFT: image_size, RIGHT: image_size, RANGE: 384, RANGE_L9: 13608, THERMAL: 769}
-            if (ver != 1 or reserved or kind not in range(1,8) or flags & ~7
+            sizes = {LEFT: image_size, RIGHT: image_size, HAND_IMAGE: image_size,
+                     RANGE: 384, RANGE_L9: 13608, THERMAL: 769, OH4_RGB: 320*240*3}
+            if self.archive:
+                sizes[DISCONNECT] = 1
+                sizes[STREAM_GAP] = 1
+            if (ver != 1 or reserved or kind not in (*sizes, CALIBRATION, HEALTH) or flags & ~7
+                or (kind in (HAND_IMAGE, OH4_RGB) and fields[3]!=0)
+                or (kind==OH4_RGB and flags & PRECISION)
                 or not 0 < size <= sizes.get(kind,65536)
                 or size != sizes.get(kind,size) or zlib.crc32(self.buf[:52]) != check):
                 self.stats['bad_header'] += 1
                 del self.buf[:4]
+                if report_loss and not self.recovering:
+                    self.recovering = True
+                    yield None
                 continue
             if len(self.buf) < size+56:
                 return
             payload = bytes(self.buf[56:56+size])
             if zlib.crc32(payload) != crc:
                 self.stats['bad_payload'] += 1
-                del self.buf[:4]
+                # A CRC-checked header bounds this payload. Its image bytes
+                # must never be reinterpreted as an embedded AVIS record.
+                del self.buf[:56+size]
+                if report_loss and not self.recovering:
+                    self.recovering = True
+                    yield None
                 continue
             del self.buf[:56+size]
+            self.recovering = False
             self.stats['records'] += 1
             yield Record(kind, flags, *fields[:-4], payload)
 
 
 class Pairs:
-    """A single connected device. The producer assigns one global sequence."""
+    """One sequence and retirement history per physical device."""
     def __init__(self):
+        self.devices = {}
+        self.stats = Counter()
+
+    def state(self, device):
+        if device not in self.devices:
+            self.devices[device] = DevicePairs(self.stats)
+        return self.devices[device]
+
+    @property
+    def pending(self):
+        return {(dev,k):v for dev,state in self.devices.items()
+                for k,v in state.pending.items()}
+
+    def accept(self, r):
+        invalid = r is not None and (not valid_id(r.device) or
+                                    (r.kind != STREAM_GAP and not valid_id(r.epoch)))
+        if invalid:
+            self.stats['invalid_identity'] += 1
+        if invalid or r is None or r.kind == STREAM_GAP:
+            self.stats['stream_gaps'] += 1
+            # Never retire a working session on an unidentified record.
+            affected = (self.devices.values() if r is None or not valid_id(r.device)
+                        else (self.state(r.device),))
+            for state in affected:
+                self.stats['orphan'] += len(state.pending)
+                state.pending.clear()
+            return
+        return self.state(r.device).accept(r)
+
+
+class DevicePairs:
+    """A single connected device. The producer assigns one global sequence."""
+    def __init__(self, stats):
         self.session = None
         self.retired = set()
         self.pending = OrderedDict()
-        self.stats = Counter()
+        self.stats = stats
         self.last = None
         self.completed = -1
         self.times = (0,0)
 
     def accept(self, r):
         key = r.device, r.epoch
+        if r.kind==DISCONNECT:
+            self.stats['disconnects'] += 1
+            self.retired.add(key)
+            if self.session is not None:
+                self.retired.add(self.session)
+                self.stats['orphan'] += len(self.pending)
+            self.pending.clear()
+            self.session = self.last = None
+            return
         if key in self.retired:
             self.stats['retired'] += 1
             return
@@ -165,13 +237,13 @@ def main():
     group.add_argument('--usb',help='VID:PID in hex')
     p.add_argument('--archive',type=Path,required=True)
     args = p.parse_args()
-    decoder, pairs = Decoder(), Pairs()
+    decoder, pairs = Decoder(archive=bool(args.replay)), Pairs()
     start = last = time.monotonic()
     with args.archive.open('xb') as out:
         try:
             for chunk in chunks(args):
                 out.write(chunk)
-                for r in decoder.feed(chunk):
+                for r in decoder.feed(chunk, report_loss=True):
                     pair = pairs.accept(r)
                     if pair:
                         pairs.stats['max_skew_us'] = max(pairs.stats['max_skew_us'],

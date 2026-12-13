@@ -19,7 +19,7 @@
 #include "freertos/task.h"
 #include "freertos/queue.h"
 
-static const char *TAG = "A5-M1";
+static const char *TAG = "VISION-M1";
 enum { LEFT, RIGHT, EYES, BUFFERS = 5 };
 enum { PWR = 8, RST_L = 29, RST_R = 30 };
 #include "profile.h"
@@ -42,7 +42,24 @@ typedef struct {
     int index;
     int64_t eof_us;
     size_t size;
+    exposure_t stamp;
 } frame_t;
+
+#ifdef VISION_USB
+#define HISTORY 8
+static trigger_t edges[HISTORY];
+static uint32_t edge_id;
+static portMUX_TYPE edge_lock = portMUX_INITIALIZER_UNLOCKED;
+static void vsync_edge(void *arg)
+{
+    const int64_t us = esp_timer_get_time();
+    const uint32_t epoch = bulk_session();
+    portENTER_CRITICAL_ISR(&edge_lock);
+    ++edge_id;
+    edges[edge_id % HISTORY] = (trigger_t){us,edge_id,epoch};
+    portEXIT_CRITICAL_ISR(&edge_lock);
+}
+#endif
 
 static bool IRAM_ATTR next_buffer(esp_cam_ctlr_handle_t ctlr, esp_cam_ctlr_trans_t *tx, void *arg)
 {
@@ -68,7 +85,7 @@ static bool IRAM_ATTR complete(esp_cam_ctlr_handle_t ctlr, esp_cam_ctlr_trans_t 
     BaseType_t yield = pdFALSE;
     for (int i = 0; i < BUFFERS; ++i) {
         if (tx->buffer != ch->data[i]) continue;
-        frame_t frame = {ch, i, esp_timer_get_time(), tx->received_size};
+        frame_t frame = {ch, i, esp_timer_get_time(), tx->received_size, {0}};
         if (!xQueueSendFromISR(ready, &frame, &yield)) {
             atomic_store(&ch->busy[i], false);
             atomic_fetch_add(&ch->drops, 1);
@@ -103,6 +120,8 @@ static esp_err_t program(int eye, script_t script)
     return ESP_OK;
 }
 
+#include "standby.h"
+
 static esp_err_t probe(void)
 {
     i2c_master_bus_handle_t bus;
@@ -116,7 +135,7 @@ static esp_err_t probe(void)
     for (int i = 0; i < EYES; ++i) {
         TRY(gpio_set_level(i == LEFT ? RST_L : RST_R, 1));
         wait_ms(mode.boot_ms);
-        // KLT page 6 gives wire address bytes C0 and 20. IDF accepts 7-bit addresses.
+        // OH3 E1 straps select wire bytes C0 (ground) and 20 (DOVDD). IDF accepts 7-bit addresses.
         const i2c_device_config_t cfg = {
             .dev_addr_length = I2C_ADDR_BIT_LEN_7,
             .device_address = i == LEFT ? 0x60 : 0x10, .scl_speed_hz = 100000
@@ -182,6 +201,14 @@ static esp_err_t begin_capture(void)
     TRY(esp_isp_new_processor(&cfg, &isp));
     TRY(esp_cam_ctlr_start(cam[RIGHT]));
     TRY(esp_cam_ctlr_start(cam[LEFT]));
+#ifdef VISION_USB
+    // bulk_install already owns the GPIO ISR service. Observe OH3 even
+    // during the first characterization run, before offsets are known.
+    if (mode.standby_checks[LEFT].n) {
+        TRY(gpio_set_intr_type(GPIO_NUM_26, GPIO_INTR_POSEDGE));
+        TRY(gpio_isr_handler_add(GPIO_NUM_26, vsync_edge, NULL));
+    }
+#endif
     TRY(program(RIGHT, mode.scripts[2]));
     TRY(program(LEFT, mode.scripts[3]));
     return ESP_OK;
@@ -192,6 +219,27 @@ typedef struct { frame_t eyes[EYES]; uint32_t epoch, pair; } batch_t;
 static QueueHandle_t outbound;
 static atomic_uint usb_drops, usb_sent;
 static uint32_t device_id;
+#ifdef OH3_TIMING_TRACE
+typedef struct {
+    uint32_t epoch, pair;
+    int64_t edge, left, right;
+} timing_row_t;
+static QueueHandle_t timing_rows;
+static atomic_uint timing_drops;
+
+// Keep the USB writer independent of UART throughput. Never retain frame buffers.
+static void timing_logger(void *arg)
+{
+    timing_row_t row;
+    while (xQueueReceive(timing_rows, &row, portMAX_DELAY)) {
+        ESP_LOGI(TAG, "OH3TIME,%" PRIu32 ",%" PRIu32 ",%" PRIu32 ",%" PRIu32
+                 ",%" PRId64 ",%" PRId64 ",%" PRId64 ",%u,END",
+                 device_id, mode.timing.revision, row.epoch, row.pair, row.edge,
+                 row.left, row.right, atomic_load(&timing_drops));
+    }
+    vTaskDelete(NULL);
+}
+#endif
 static void release_frame(frame_t f)
 {
     atomic_store(&f.ch->busy[f.index], false);
@@ -203,13 +251,23 @@ static void usb_writer(void *arg)
     uint32_t seq = 0;
     while (xQueueReceive(outbound, &batch, portMAX_DELAY)) {
         bool ok = true;
+        if (mode.standby_checks[LEFT].n && bulk_session() == batch.epoch) {
+            trigger_t snapshot[HISTORY];
+            portENTER_CRITICAL(&edge_lock);
+            memcpy(snapshot, edges, sizeof(snapshot));
+            portEXIT_CRITICAL(&edge_lock);
+            uint8_t header[56], payload[TIMING_BYTES];
+            timing_packet(header,payload,device_id,batch.epoch,++seq,batch.pair,
+                          batch.eyes[LEFT].eof_us,batch.eyes[RIGHT].eof_us,
+                          snapshot,HISTORY,mode.digest);
+            ok = bulk_send(batch.epoch,header,payload,sizeof(payload));
+        }
         for (int eye = 0; eye < EYES; ++eye) {
             const frame_t f = batch.eyes[eye];
             if (ok && bulk_session() == batch.epoch) {
                 uint8_t header[56];
-                vision_header(header, eye + 1, 1 | (mode.w == 1280 ? 4 : 0), device_id,
-                              batch.epoch, ++seq, batch.pair, f.eof_us, 0, 0,
-                              f.ch->data[f.index], f.size);
+                image_header(header, eye, mode.w == 1280, device_id, batch.epoch,
+                             ++seq, timing_verified, f.eof_us, f.stamp, f.ch->data[f.index], f.size);
                 ok = bulk_send(batch.epoch, header, f.ch->data[f.index], f.size);
             } else {
                 ok = false;
@@ -218,11 +276,19 @@ static void usb_writer(void *arg)
         }
         if (ok) atomic_fetch_add(&usb_sent, 1);
         else atomic_fetch_add(&usb_drops, 1);
+#ifdef OH3_TIMING_TRACE
+        if (ok && mode.timing.revision) {
+            timing_row_t row = {batch.epoch, batch.pair,
+                batch.eyes[LEFT].stamp.us - mode.timing.eye[LEFT].midpoint_offset_us,
+                batch.eyes[LEFT].eof_us, batch.eyes[RIGHT].eof_us};
+            if (!xQueueSend(timing_rows, &row, 0)) atomic_fetch_add(&timing_drops, 1);
+        }
+#endif
     }
     vTaskDelete(NULL);
 }
 
-// Group near EOFs for transport only. Never certify them as measured exposures.
+// With no calibrated profile, send diagnostic EOF timestamps only.
 static void collect(frame_t f)
 {
     static batch_t next;
@@ -238,6 +304,19 @@ static void collect(frame_t f)
         return;
     }
     int eye = f.ch - channel;
+    f.stamp = (exposure_t){.us=f.eof_us};
+    if (mode.timing.revision) {
+        trigger_t snapshot[HISTORY];
+        portENTER_CRITICAL(&edge_lock);
+        memcpy(snapshot, edges, sizeof(snapshot));
+        portEXIT_CRITICAL(&edge_lock);
+        if (!resolve_window(&mode.timing,device_id,epoch,eye,f.eof_us,snapshot,HISTORY,&f.stamp)
+            || f.stamp.id <= next.pair) {
+            release_frame(f);
+            atomic_fetch_add(&usb_drops, 1);
+            return;
+        }
+    }
     if (next.eyes[eye].ch) {
         release_frame(next.eyes[eye]);
         atomic_fetch_add(&usb_drops, 1);
@@ -245,14 +324,16 @@ static void collect(frame_t f)
     next.eyes[eye] = f;
     if (!next.eyes[1-eye].ch) return;
     int64_t skew = next.eyes[LEFT].eof_us - next.eyes[RIGHT].eof_us;
-    if (llabs(skew) > 500000 / mode.hz) {
+    if (mode.timing.revision)
+        skew = (int64_t)next.eyes[LEFT].stamp.id - next.eyes[RIGHT].stamp.id;
+    if (mode.timing.revision ? skew != 0 : llabs(skew) > 500000 / mode.hz) {
         int older = skew < 0 ? LEFT : RIGHT;
         release_frame(next.eyes[older]);
         next.eyes[older].ch = NULL;
         atomic_fetch_add(&usb_drops, 1);
         return;
     }
-    ++next.pair;
+    next.pair = f.stamp.id;
     batch_t stale;
     if (xQueueReceive(outbound, &stale, 0)) {
         for (int i = 0; i < EYES; ++i) release_frame(stale.eyes[i]);
@@ -273,6 +354,11 @@ static esp_err_t monitor(void)
     const uint32_t device = vision_crc(mac, sizeof(mac));
 #ifdef VISION_USB
     device_id = device;
+#ifdef OH3_TIMING_TRACE
+    timing_rows = xQueueCreate(32, sizeof(timing_row_t));
+    if (!timing_rows || xTaskCreate(timing_logger, "oh3-time", 4096, NULL, 2, NULL) != pdPASS)
+        return ESP_ERR_NO_MEM;
+#endif
     outbound = xQueueCreate(1, sizeof(batch_t));
     if (!outbound || xTaskCreate(usb_writer, "avis", 4096, NULL, 3, NULL) != pdPASS)
         return ESP_ERR_NO_MEM;
@@ -331,16 +417,29 @@ static esp_err_t run(void)
     };
     TRY(gpio_config(&out));
     if (!mode.digest) {
-        ESP_LOGE(TAG, "Missing KLT_PROFILE. U6 and U7 disabled, V1V8 and XCLK remain live");
+        ESP_LOGE(TAG, "Missing camera profile. U6 and U7 disabled, V1V8 and XCLK remain live");
         return ESP_ERR_NOT_FOUND;
     }
     ESP_LOGI(TAG, "profile=%s PSRAM=%u", mode.digest, (unsigned)esp_psram_get_size());
 #ifdef VISION_USB
-    TRY(bulk_install(BENCH_VID, BENCH_PID));
+    uint8_t mac[6];
+    TRY(esp_efuse_mac_get_default(mac));
+    const uint32_t id = vision_crc(mac,sizeof(mac));
+    if (mode.timing.revision && mode.timing.device != id) return ESP_ERR_INVALID_ARG;
+    TRY(bulk_install(BENCH_VID, BENCH_PID, id));
 #endif
     TRY(probe());
-    TRY(program(LEFT, mode.scripts[0]));
-    TRY(program(RIGHT, mode.scripts[1]));
+    // Check the follower before enabling the source, then check both after configuration.
+    if (mode.standby_checks[RIGHT].n) {
+        TRY(program(RIGHT, mode.scripts[1]));
+        TRY(verify_standby(RIGHT));
+        TRY(program(LEFT, mode.scripts[0]));
+        TRY(verify_standby(RIGHT));
+        TRY(verify_standby(LEFT));
+    } else {
+        TRY(program(LEFT, mode.scripts[0]));
+        TRY(program(RIGHT, mode.scripts[1]));
+    }
     TRY(begin_capture());
     return monitor();
 }

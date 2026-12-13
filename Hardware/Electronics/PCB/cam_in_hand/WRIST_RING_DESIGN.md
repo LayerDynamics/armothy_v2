@@ -1,6 +1,6 @@
 # Armothy wrist H3 • forward-facing annular sensor board
 
-Design proposal for review • engineering hold • 12 December 2026
+Approved architecture • [H3 CAD](hand_H3/README.md) • installation pending • engineering hold • 12 December 2026
 
 ## Purpose and decisions
 

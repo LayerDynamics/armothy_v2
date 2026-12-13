@@ -1,5 +1,7 @@
 # Armothy vision · engineering hold
 
+**[OH4 overhead RGB](overhead_OH4/README.md)** is the working three-camera revision. The RGB connections are routed. Physical acquisition and electrical qualification remain open. OH3 is the preserved stereo baseline. H4 remains the wrist. No fabrication or ordering.
+
 **Active PCB work** — [Hand and overhead designs](SPLIT_PCB.md) are on engineering hold. Earlier single-wrist plans and results below are historical comparisons.
 
 **Engineering hold.** The routed VIS-B conflicts with the seven-axis controller. Keep it disconnected. See [current implementation and placement limits](VISION_IMPLEMENTATION.md) for the separate single-ToF and carrier schematics. Routed design descriptions below apply only to the comparison boards.

@@ -1,4 +1,22 @@
-# Engineering hold · A5 + VIS-B · 2026-12-12
+# Engineering hold · OH4 RGB trial and H4 wrist
+
+**[OH4 overhead RGB](overhead_OH4/README.md)** is the working three-camera revision. The RGB connections are routed. Physical acquisition and electrical qualification remain open. OH3 is the preserved stereo baseline. H4 remains the wrist. No fabrication or ordering.
+
+**H4 optical wrist · engineering hold.** Thermal imaging is removed from the product requirements. Keep the direct OV9281, VL53L9CX, ESP32-P4 and OH3 stereo. [H4 board and schematic](hand_H4/README.md) pass saved and refilled DRC with parity and schematic ERC. H3 is the preserved simulation and electrical baseline. Its thermal gates remain applicable to H3 replays only. H4 optical replay is experimental. Firmware, assembly and cross-device registration remain unqualified. No release or ordering.
+
+
+[Active boards and source files](SPLIT_PCB.md) · **Engineering hold** · Keep the incompatible routed VIS-B disconnected.
+
+| Saved PCB | SHA-256 |
+|---|---|
+| OH3 | a185e4dbf86205be7a4f3a384e80c68065fd39eb34621167183bd6d59b51aa36 |
+| [H4](hand_H4/README.md) | 92716087da249105b32282493e1a2b49afba095ebf011448ac1056077408702b |
+| Historical [H3](hand_H3/README.md) | 7ccde897f3017e71122e7f5cd63c6dcaf6af81779ac96a1b4ecbe64efb7529fa |
+| Historical H2.2 | ea0c2428961fee3b453c2c662c5377fc622b0cfbd4aec956b78015bb86029ea5 |
+
+OH3 passes saved and refilled KiCad DRC with parity and schematic ERC. The lens and screw envelopes pass nominal solid clearance only. Do not release until production sensor tooling, optics, carrier compatibility, electrical margins, synchronized acquisition and installed performance are verified. See [OH3 evidence limits](overhead_OV9281_M12/README.md).
+
+## Historical single-wrist baseline
 
 **Active PCB work** — [Hand and overhead designs](SPLIT_PCB.md) are on engineering hold. Earlier single-wrist plans and results below are historical comparisons.
 

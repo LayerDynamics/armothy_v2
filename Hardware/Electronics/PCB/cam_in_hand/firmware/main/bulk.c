@@ -7,6 +7,7 @@
 #include "freertos/FreeRTOS.h"
 #include "freertos/task.h"
 #include "bulk.h"
+#include "../../protocol/vision.h"
 
 #define DESC_LEN (TUD_CONFIG_DESC_LEN + TUD_VENDOR_DESC_LEN)
 #define CFG(packet) {TUD_CONFIG_DESCRIPTOR(1,1,0,DESC_LEN,TUSB_DESC_CONFIG_ATT_SELF_POWERED,2), \
@@ -22,6 +23,7 @@ static tusb_desc_device_t device = {
     .bcdDevice = 0x0100, .bNumConfigurations = 1
 };
 static atomic_uint generation;
+static uint32_t clock_device;
 static _Atomic(TaskHandle_t) sender;
 
 static void event(tinyusb_event_t *ev, void *context)
@@ -35,8 +37,25 @@ static void event(tinyusb_event_t *ev, void *context)
     }
 }
 
-esp_err_t bulk_install(uint16_t vid, uint16_t pid)
+bool tud_vendor_control_xfer_cb(uint8_t rhport, uint8_t stage,
+                                tusb_control_request_t const *request)
 {
+    static uint8_t reply[VISION_CLOCK_BYTES];
+    if (request->bmRequestType != 0xc0 || request->bRequest != VISION_CLOCK_REQUEST ||
+        request->wLength != sizeof(reply)) return false;
+    if (stage != CONTROL_STAGE_SETUP) return true;
+    const uint32_t epoch = bulk_session();
+    const int64_t tick = esp_timer_get_time();
+    if (!epoch || epoch != bulk_session() || tick <= 0) return false;
+    const uint32_t token = request->wValue | ((uint32_t)request->wIndex << 16);
+    vision_clock_reply(reply, token, clock_device, epoch, (uint64_t)tick);
+    return tud_control_xfer(rhport, request, reply, sizeof(reply));
+}
+
+esp_err_t bulk_install(uint16_t vid, uint16_t pid, uint32_t device_id)
+{
+    if (!device_id) return ESP_ERR_INVALID_ARG;
+    clock_device = device_id;
     device.idVendor = vid;
     device.idProduct = pid;
     if (!device.idVendor || !device.idProduct) return ESP_ERR_INVALID_ARG;

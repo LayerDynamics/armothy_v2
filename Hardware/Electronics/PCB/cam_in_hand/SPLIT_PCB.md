@@ -1,25 +1,31 @@
-# Armothy vision • two active KiCad projects
+# Armothy vision · overhead and wrist
+
+**[OH4 overhead RGB](overhead_OH4/README.md)** is the working three-camera revision. The RGB connections are routed. Physical acquisition and electrical qualification remain open. OH3 is the preserved stereo baseline. H4 remains the wrist. No fabrication or ordering.
+
+**H4 optical wrist · engineering hold.** Thermal imaging is removed from the product requirements. Keep the direct OV9281, VL53L9CX, ESP32-P4 and OH3 stereo. [H4 board and schematic](hand_H4/README.md) pass saved and refilled DRC with parity and schematic ERC. H3 is the preserved simulation and electrical baseline. Its thermal gates remain applicable to H3 replays only. H4 optical replay is experimental. Firmware, assembly and cross-device registration remain unqualified. No release or ordering.
+
+
+The [seven-axis carrier schematic](../armothy_carrier_vis_b/seven_axis/README.md) assigns separate USB paths to the hand and OH3. The dual-interface check uses H3 and OH3. Carrier layout, power, harness and simultaneous operation remain open under S06.
 
 **Engineering hold.** The split supersedes single-wrist stereo. Neither layout is cleared for ordering, power-up or installation. The existing routed VIS-B conflicts with the seven-axis controller. Keep it disconnected.
 
 | View | Board | Schematic | Candidate parts | CAD state |
 |---|---|---|---|---|
-| Hand | [Armothy_Hand](hand_H2_2/Armothy_Hand.kicad_pcb) | [Circuit](hand_H2_2/Armothy_Hand.kicad_sch) | [Schedule](hand_H2_2/COMPONENTS.csv) | 56 × 52 mm, 119 footprints, H2.2 routed, zero open connections |
-| Overhead | [Armothy_Overhead](overhead/Armothy_Overhead.kicad_pcb) | [Circuit](overhead/Armothy_Overhead.kicad_sch) | [Schedule](overhead/COMPONENTS.csv) | 72 × 36 mm, 103 footprints, routed, zero open connections |
+| Hand | [H4 ring](hand_H4/Armothy_Hand_H4.kicad_pcb) | [Circuit](hand_H4/Armothy_Hand_H4.kicad_sch) | [Schedule](hand_H4/COMPONENTS.csv) | 129 footprints, [verification limits](hand_H4/README.md) |
+| Historical | [H3 ring](hand_H3/Armothy_Hand.kicad_pcb) | [Circuit](hand_H3/Armothy_Hand.kicad_sch) | [Schedule](hand_H3/COMPONENTS.csv) | Ø108/66 mm, 132 footprints, all nets routed. [Validation limits](hand_H3/README.md) |
+| Overhead | [Armothy_Overhead](overhead_OV9281_M12/Armothy_Overhead.kicad_pcb) | [Circuit](overhead_OV9281_M12/Armothy_Overhead.kicad_sch) | [Schedule](overhead_OV9281_M12/COMPONENTS.csv) | 72 × 36 mm, OH3 routed, zero open connections, engineering hold, two direct OV9281 sensors and two commercial M12 holders. [Verification and release conditions](overhead_OV9281_M12/README.md) |
 
-The original hand/ project preserves the unrouted placement. Select hand_H2_2/Armothy_Hand.kicad_pcb and look for ARMOTHY H2.2 on the front silk. The hand_H1/ project preserves the first routed checkpoint. H2 is the original power layout and H2.1 is an intermediate return-path trial. All PCB editors can share a title.
+## Historical H3 hand placement
 
-## Hand placement
+Open [H3](hand_H3/Armothy_Hand.kicad_pro). Identify the ring by ARMOTHY / HAND H3 on the front. The rectangular H2.2 and previous hand projects are historical. The separate overhead board remains OH3. The carrier schematic names the prior hand design. Confirm J1/J2 pinout, harness, power and transport before connection.
 
-Face the camera with U40 up. Dimensions start at the upper left in mm. U40 is the only VL53L9CX at (28, 8.3), turned 90 degrees to put transmission above reception. J4 at (28, 31) carries one OV9281 CSI flex. U30 at (28, 45) is the MLX90640 thermal array. U1 at (15, 35) is the local ESP32-P4. J1 USB and J2 power are on the rear at (18, 48.65) and (44, 47.5). Verify cable exit, flex registration, jaw visibility and focus at 200 mm on the installed assembly.
-
-The U40 STEP envelope uses a 12.83 × 6.10 × 4.64 mm body with illustrative optical marks. Do not cut apertures from this model. Camera geometry is provisional. TP1–TP8 and H1–H4 are board features outside the hand placement export. C82, C85, C86 and C87 need exact capacitor selections. Both schedules separate camera flexes from sockets. Supplier and lifecycle fields are candidates pending revalidation.
+Looking at the front, the M12 optical axis is at 12 o'clock, VL53L9CX U40 at 4:30 and MLX90640 U30 at 7:30. U11 is soldered directly under a bolted holder. U1 is the local ESP32-P4. Rear J1 carries USB and J2 supplies power. The [wrist design](WRIST_RING_DESIGN.md) describes the proposed installation. Recalibrate all hand transforms before using H3 observations. Do not reuse H2.2 calibration, routing evidence or simulated visibility as H3 measurements.
 
 ## Electrical gates
 
 1. Verify the fabrication stack and impedances, ground reference continuity, rail capacity and local decoupling. H2.2 retains two ground pours on In1 and In4. See the power and return measurements below.
 2. Confirm U40 I3C support and bandwidth at the ESP pins. Interrupt is exposed at TP8. Prove trigger timing, range validity, thermal timing and power sequencing.
-3. Overhead retains two OV9281 candidates at 42 mm nominal baseline with a separate ESP32-P4. Verify simultaneous DVP and CSI capture and measure exposure alignment. Requalify accuracy at actual overhead working distances.
+3. Overhead uses two direct-solder OV9281 sensors and separate CLA021-LCP lens holders at 42 mm nominal baseline with a separate ESP32-P4. Verify simultaneous DVP and CSI capture and measure exposure alignment. Requalify accuracy at actual overhead working distances.
 4. Provide independent high-speed USB paths and regulated power. Three uncompressed 640 × 480 monochrome streams at 60 fps require 442.368 Mbit/s before overhead. Do not branch the carrier USB pair. Cross-board clock alignment and a compatible carrier remain open.
 5. Re-run ERC and DRC with schematic parity and all severities on saved and refilled copper. Require zero opens, exclusions and ignored rules. Existing A4, A5, A5_L9 and VIS-B evidence applies only to those comparison designs. Earlier tracking entries require fresh verification for each affected board.
 

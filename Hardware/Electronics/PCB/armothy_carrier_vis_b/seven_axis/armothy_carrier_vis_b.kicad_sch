@@ -6068,6 +6068,118 @@
 		)
 		(uuid "da92accc-b984-41c0-a2d6-3fdc7b97899b")
 	)
+	(wire
+		(pts
+			(xy 58.42 233.68)
+			(xy 50.8 233.68)
+		)
+		(uuid "c70bfeab-5f55-452c-a4da-d7156e6caaf7")
+	)
+	(wire
+		(pts
+			(xy 58.42 236.22)
+			(xy 50.8 236.22)
+		)
+		(uuid "507f2536-b7b3-4259-bb3b-09c425e15f77")
+	)
+	(wire
+		(pts
+			(xy 58.42 238.76)
+			(xy 50.8 238.76)
+		)
+		(uuid "bcf1cb92-f48a-43d3-b9ed-89b7ddb3c22f")
+	)
+	(wire
+		(pts
+			(xy 58.42 241.3)
+			(xy 50.8 241.3)
+		)
+		(uuid "a3c64199-8c79-406c-80a1-443ddc0a70ac")
+	)
+	(wire
+		(pts
+			(xy 58.42 243.84)
+			(xy 50.8 243.84)
+		)
+		(uuid "b53c5f40-69dc-4286-b74b-8c2f1947bce8")
+	)
+	(wire
+		(pts
+			(xy 223.52 233.68)
+			(xy 215.9 233.68)
+		)
+		(uuid "155d4709-af11-46d2-87a1-c731a998523f")
+	)
+	(wire
+		(pts
+			(xy 223.52 236.22)
+			(xy 215.9 236.22)
+		)
+		(uuid "01c13d75-f3fa-4582-a473-b021bf009927")
+	)
+	(wire
+		(pts
+			(xy 223.52 238.76)
+			(xy 215.9 238.76)
+		)
+		(uuid "c6cb9df1-3649-4d53-914a-430050b89991")
+	)
+	(wire
+		(pts
+			(xy 223.52 241.3)
+			(xy 215.9 241.3)
+		)
+		(uuid "5d296daf-89e0-4af9-b2af-db923dcbab82")
+	)
+	(wire
+		(pts
+			(xy 223.52 243.84)
+			(xy 215.9 243.84)
+		)
+		(uuid "4b7f3706-17cb-4b4f-a998-d22299ea344b")
+	)
+	(wire
+		(pts
+			(xy 139.7 238.76)
+			(xy 132.08 238.76)
+		)
+		(uuid "4cfce640-c4a7-4818-9f14-2a21eb1931bf")
+	)
+	(wire
+		(pts
+			(xy 144.78 246.38)
+			(xy 144.78 254)
+		)
+		(uuid "397b7ee9-12d8-483a-a5a0-94efb15f3dc1")
+	)
+	(wire
+		(pts
+			(xy 139.7 241.3)
+			(xy 132.08 241.3)
+		)
+		(uuid "626ff48a-d718-4a11-a9a9-f5e70a4a086d")
+	)
+	(wire
+		(pts
+			(xy 149.86 241.3)
+			(xy 157.48 241.3)
+		)
+		(uuid "b3572026-e791-459a-b0ba-036516d43b35")
+	)
+	(wire
+		(pts
+			(xy 144.78 233.68)
+			(xy 144.78 226.06)
+		)
+		(uuid "48bf3dea-ff4d-4dbb-84fd-7fc109d2d840")
+	)
+	(wire
+		(pts
+			(xy 149.86 238.76)
+			(xy 157.48 238.76)
+		)
+		(uuid "1e5fc198-0b2a-4b6b-823f-55959852528c")
+	)
 	(text "VISION    /    USB 2.0    /    480 Mb/s target"
 		(at 302.26 38.1 0)
 		(effects
@@ -6120,6 +6232,27 @@
 			(justify left bottom)
 		)
 		(uuid "b379f0d9-9b37-418a-a249-2e09b7a6466d")
+	)
+	(text "J7 EXTERNAL DRIVER   /   LOGIC ONLY"
+		(at 302.26 114.3 0)
+		(effects
+			(font
+				(size 1.5 1.5)
+				(bold yes)
+			)
+			(justify left bottom)
+		)
+		(uuid "26069364-7158-45df-b197-bf2c9bf8790d")
+	)
+	(text "3.3 V signals and common ground. Supply driver and sensors separately."
+		(at 302.26 149.86 0)
+		(effects
+			(font
+				(size 1.2 1.2)
+			)
+			(justify left bottom)
+		)
+		(uuid "2eaa50da-76fe-4d72-bb20-befaee352d86")
 	)
 	(label "+24V"
 		(at 33.02 38.1 180)
@@ -9631,15 +9764,175 @@
 		)
 		(uuid "df333476-ec78-4a53-ae22-366fd606aefd")
 	)
-  (text "J7 EXTERNAL DRIVER   /   LOGIC ONLY"
-    (at 302.26 114.3 0)
-    (effects (font (size 1.5 1.5) (bold yes)) (justify left bottom))
-    (uuid "26069364-7158-45df-b197-bf2c9bf8790d")
+	(label "OH_VBUS_S"
+		(at 50.8 233.68 180)
+		(effects
+			(font
+				(size 1.27 1.27)
+			)
+			(justify right bottom)
+		)
+		(uuid "ea18f330-ca7a-4249-969f-9eb69d452e67")
+	)
+	(label "OH_USB_D-"
+		(at 50.8 236.22 180)
+		(effects
+			(font
+				(size 1.27 1.27)
+			)
+			(justify right bottom)
+		)
+		(uuid "f1a96619-b7d8-4d1c-a274-67e0a722ad80")
+	)
+	(label "OH_USB_D+"
+		(at 50.8 238.76 180)
+		(effects
+			(font
+				(size 1.27 1.27)
+			)
+			(justify right bottom)
+		)
+		(uuid "153274ee-881a-43db-9a34-da82ddc0a30d")
+	)
+	(label "OH_USB_RET"
+		(at 50.8 241.3 180)
+		(effects
+			(font
+				(size 1.27 1.27)
+			)
+			(justify right bottom)
+		)
+		(uuid "cd263a58-498d-4178-93b1-fb8d82a2e635")
+	)
+	(label "OH_SHIELD"
+		(at 50.8 243.84 180)
+		(effects
+			(font
+				(size 1.27 1.27)
+			)
+			(justify right bottom)
+		)
+		(uuid "e328269d-b046-4aef-a68a-5d51623bfd25")
+	)
+	(label "OH_VBUS_S"
+		(at 215.9 233.68 180)
+		(effects
+			(font
+				(size 1.27 1.27)
+			)
+			(justify right bottom)
+		)
+		(uuid "fd65f727-608f-420c-a613-f9c7ba66554e")
+	)
+	(label "OH_USB_D-"
+		(at 215.9 236.22 180)
+		(effects
+			(font
+				(size 1.27 1.27)
+			)
+			(justify right bottom)
+		)
+		(uuid "d49327a6-1e37-4458-824f-d65cbd4b8356")
+	)
+	(label "OH_USB_D+"
+		(at 215.9 238.76 180)
+		(effects
+			(font
+				(size 1.27 1.27)
+			)
+			(justify right bottom)
+		)
+		(uuid "fdebd896-c468-4199-aad7-13a95c37c199")
+	)
+	(label "OH_USB_RET"
+		(at 215.9 241.3 180)
+		(effects
+			(font
+				(size 1.27 1.27)
+			)
+			(justify right bottom)
+		)
+		(uuid "caa1b3d0-e630-4fe6-8f31-c01294baa136")
+	)
+	(label "OH_SHIELD"
+		(at 215.9 243.84 180)
+		(effects
+			(font
+				(size 1.27 1.27)
+			)
+			(justify right bottom)
+		)
+		(uuid "9febfcc6-48b8-4da5-82df-c46fe019041c")
+	)
+	(label "OH_USB_D-"
+		(at 132.08 238.76 180)
+		(effects
+			(font
+				(size 1.27 1.27)
+			)
+			(justify right bottom)
+		)
+		(uuid "3b54b23f-31dd-4b7f-b820-78be87279a96")
+	)
+	(label "OH_USB_RET"
+		(at 144.78 254 0)
+		(effects
+			(font
+				(size 1.27 1.27)
+			)
+			(justify left bottom)
+		)
+		(uuid "0b53c01c-e726-4e37-a22e-4b1a82bfb761")
+	)
+	(label "OH_USB_D+"
+		(at 132.08 241.3 180)
+		(effects
+			(font
+				(size 1.27 1.27)
+			)
+			(justify right bottom)
+		)
+		(uuid "b646857f-fa6b-490b-8ef5-3bf508996fb2")
+	)
+	(label "OH_USB_D+"
+		(at 157.48 241.3 0)
+		(effects
+			(font
+				(size 1.27 1.27)
+			)
+			(justify left bottom)
+		)
+		(uuid "4ca5aaa1-f54b-4603-b81d-d523515cba50")
+	)
+	(label "OH_VBUS_S"
+		(at 144.78 226.06 0)
+		(effects
+			(font
+				(size 1.27 1.27)
+			)
+			(justify left bottom)
+		)
+		(uuid "7902d102-0ce5-4ed0-985a-cfa952af5ede")
+	)
+	(label "OH_USB_D-"
+		(at 157.48 238.76 0)
+		(effects
+			(font
+				(size 1.27 1.27)
+			)
+			(justify left bottom)
+		)
+		(uuid "7ca39758-5291-415f-a6de-52e1ba4fd017")
+	)
+  (text "OH3   /   INDEPENDENT HOST USB    /    480 Mb/s TARGET    /    ENGINEERING HOLD"
+    (at 25.4 214.63 0)
+    (effects (font (size 2.4 2.4) (bold yes) (color 0 0 180 1)) (justify left bottom))
+    (uuid "b8e88487-56eb-4f46-9a0d-2465f8214df9")
   )
-  (text "3.3 V signals and common ground. Supply driver and sensors separately."
-    (at 302.26 149.86 0)
-    (effects (font (size 1.2 1.2)) (justify left bottom))
-    (uuid "2eaa50da-76fe-4d72-bb20-befaee352d86")
+  (text "J42 HOST 2 to J43 OVERHEAD   /   J37 to J38 for H2.2   /   VBUS sense only   /   Separate regulated 5 V to each vision board at J2"
+    (at 25.4 221 0)
+    (effects (font (size 1.5 1.5)) (justify left bottom))
+    (uuid "aecdbca1-dd5f-4a34-8e6d-bd1334d6471f")
   )
 	(symbol
 		(lib_id "Connector:Screw_Terminal_01x02")
@@ -15271,6 +15564,188 @@
 			(project "armothy_carrier_vis_b"
 				(path "/8f98d5a8-6123-4815-94f2-53d9ad180679"
 					(reference "J41")
+					(unit 1)
+				)
+			)
+		)
+	)
+	(symbol
+		(lib_id "Connector_Generic:Conn_01x05")
+		(at 63.5 238.76 0)
+		(unit 1)
+		(in_bom yes)
+		(on_board yes)
+		(dnp no)
+		(uuid "e035c2fa-2760-4038-ac88-8c8cc366a3c5")
+		(property "Reference" "J42"
+			(at 63.5 231.14 0)
+			(effects
+				(font
+					(size 1.27 1.27)
+				)
+			)
+		)
+		(property "Value" "HOST_USB_OH3"
+			(at 63.5 246.38 0)
+			(effects
+				(font
+					(size 1.27 1.27)
+				)
+			)
+		)
+		(property "Footprint" "Connector_Armothy:JST_SH_SM05B-SRSS-TB_1x05_Horizontal_P1.00mm_1MP"
+			(at 63.5 238.76 0)
+			(hide yes)
+			(effects
+				(font
+					(size 1.27 1.27)
+				)
+			)
+		)
+		(property "Datasheet" ""
+			(at 63.5 238.76 0)
+			(hide yes)
+			(effects
+				(font
+					(size 1.27 1.27)
+				)
+			)
+		)
+		(property "Description" "Generic connector, single row, 01x05, script generated (kicad-library-utils/schlib/autogen/connector/)"
+			(at 63.5 238.76 0)
+			(hide yes)
+			(effects
+				(font
+					(size 1.27 1.27)
+				)
+			)
+		)
+		(instances
+			(project "armothy_carrier_vis_b"
+				(path "/8f98d5a8-6123-4815-94f2-53d9ad180679"
+					(reference "J42")
+					(unit 1)
+				)
+			)
+		)
+	)
+	(symbol
+		(lib_id "Power_Protection:USBLC6-2SC6")
+		(at 144.78 238.76 0)
+		(unit 1)
+		(in_bom yes)
+		(on_board yes)
+		(dnp no)
+		(uuid "c8ec2943-e6a3-4948-8dae-ced69586e510")
+		(property "Reference" "U3"
+			(at 145.415 233.045 0)
+			(effects
+				(font
+					(size 1.27 1.27)
+				)
+				(justify left)
+			)
+		)
+		(property "Value" "USBLC6-2SC6"
+			(at 145.415 234.95 0)
+			(effects
+				(font
+					(size 1.27 1.27)
+				)
+				(justify left)
+			)
+		)
+		(property "Footprint" "Package_TO_SOT_SMD:SOT-23-6"
+			(at 144.78 238.76 0)
+			(hide yes)
+			(effects
+				(font
+					(size 1.27 1.27)
+				)
+			)
+		)
+		(property "Datasheet" "https://www.st.com/resource/en/datasheet/usblc6-2.pdf"
+			(at 144.78 238.76 0)
+			(hide yes)
+			(effects
+				(font
+					(size 1.27 1.27)
+				)
+			)
+		)
+		(property "Description" "Very low capacitance ESD protection diode, 2 data-line, SOT-23-6"
+			(at 144.78 238.76 0)
+			(hide yes)
+			(effects
+				(font
+					(size 1.27 1.27)
+				)
+			)
+		)
+		(instances
+			(project "armothy_carrier_vis_b"
+				(path "/8f98d5a8-6123-4815-94f2-53d9ad180679"
+					(reference "U3")
+					(unit 1)
+				)
+			)
+		)
+	)
+	(symbol
+		(lib_id "Connector_Generic:Conn_01x05")
+		(at 228.6 238.76 0)
+		(unit 1)
+		(in_bom yes)
+		(on_board yes)
+		(dnp no)
+		(uuid "5fe82545-333d-407b-8c1c-4bd047019b02")
+		(property "Reference" "J43"
+			(at 228.6 231.14 0)
+			(effects
+				(font
+					(size 1.27 1.27)
+				)
+			)
+		)
+		(property "Value" "OVERHEAD_USB"
+			(at 228.6 246.38 0)
+			(effects
+				(font
+					(size 1.27 1.27)
+				)
+			)
+		)
+		(property "Footprint" "Connector_Armothy:JST_SH_SM05B-SRSS-TB_1x05_Horizontal_P1.00mm_1MP"
+			(at 228.6 238.76 0)
+			(hide yes)
+			(effects
+				(font
+					(size 1.27 1.27)
+				)
+			)
+		)
+		(property "Datasheet" ""
+			(at 228.6 238.76 0)
+			(hide yes)
+			(effects
+				(font
+					(size 1.27 1.27)
+				)
+			)
+		)
+		(property "Description" "Generic connector, single row, 01x05, script generated (kicad-library-utils/schlib/autogen/connector/)"
+			(at 228.6 238.76 0)
+			(hide yes)
+			(effects
+				(font
+					(size 1.27 1.27)
+				)
+			)
+		)
+		(instances
+			(project "armothy_carrier_vis_b"
+				(path "/8f98d5a8-6123-4815-94f2-53d9ad180679"
+					(reference "J43")
 					(unit 1)
 				)
 			)

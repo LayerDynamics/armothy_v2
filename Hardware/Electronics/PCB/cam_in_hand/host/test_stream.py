@@ -16,6 +16,31 @@ class Transport(unittest.TestCase):
         self.assertIsNone(p.accept(self.l))
         self.assertEqual(p.accept(self.r),(self.l,self.r))
 
+    def test_invalid_identity_cannot_count_as_a_pair(self):
+        for fields in (dict(device=0), dict(epoch=0)):
+            p = Pairs()
+            for eye in (self.l,self.r):
+                self.assertIsNone(p.accept(replace(eye,**fields)))
+            self.assertEqual(p.stats['invalid_identity'],2)
+            self.assertFalse(p.pending)
+            self.assertEqual(p.stats['pairs'],0)
+
+    def test_bad_epoch_drops_only_affected_pending_eye(self):
+        p = Pairs()
+        p.accept(self.l)
+        p.accept(replace(self.l,device=43))
+        p.accept(replace(self.l,epoch=0))
+        self.assertEqual(set(p.pending),{(43,1)})
+        self.assertIsNone(p.accept(self.r))
+        self.assertIsNotNone(p.accept(replace(self.r,device=43)))
+        p.accept(replace(self.l,device=0))
+        self.assertFalse(p.pending)
+        p.accept(replace(self.l,kind=STREAM_GAP,epoch=0))
+        self.assertEqual(p.stats['invalid_identity'],2)
+        self.assertEqual(p.stats['stream_gaps'],3)
+        p.accept(replace(self.l,pair=2,seq=3))
+        self.assertIsNotNone(p.accept(replace(self.r,pair=2,seq=4)))
+
     def test_corruption(self):
         d = Decoder()
         packet = bytearray(encode(self.l))
@@ -29,6 +54,13 @@ class Transport(unittest.TestCase):
             p = Pairs()
             p.accept(self.l)
             self.assertIsNone(p.accept(replace(self.r,**change)))
+
+    def test_corrupt_image_cannot_inject_record(self):
+        d = Decoder()
+        packet = bytearray(encode(self.l))
+        nested = encode(replace(self.r,kind=HEALTH,payload=b'{}'))
+        packet[80:80+len(nested)] = nested
+        self.assertEqual(list(d.feed(packet+encode(self.r),report_loss=True)),[None,self.r])
 
     def test_gap_and_clock_rollback(self):
         p=Pairs()

@@ -1,5 +1,7 @@
 # Armothy carrier VIS-B • camera harness
 
+The [seven-axis dual USB schematic](seven_axis/README.md) assigns J37–J38 to H2.2 and adds J42–J43 for OH3 using the same five pin functions. Each path has its own USBLC6-2SC6. No carrier layout implements both. The physical orientation notes below apply only to the older routed design.
+
 **Engineering hold.** The routed VIS-B conflicts with the seven-axis controller. Keep it disconnected. See [current implementation and placement limits](../cam_in_hand/VISION_IMPLEMENTATION.md) for the separate single-ToF and carrier schematics. Routed design descriptions below apply only to the comparison boards.
 
 Use this revision’s **J37 HOST USB** and **J38 WRIST USB** for one USB 2.0 device. This is a passive interconnect with ESD protection. The Pi is the USB host. The motor controller has no connection to the five new nets. VIS-B inherits the six driver positions of the original carrier. It adds no seventh motor channel.

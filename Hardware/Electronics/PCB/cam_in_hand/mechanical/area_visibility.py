@@ -36,6 +36,10 @@ def models():
         groups[idx].append(np.array([list(v) for v in pts])[faces]-[0,0,728])
     assert list(map(len,groups))==[4,1,1]
     yield 'STEP',list(map(locator,groups))
+    support=Part.read(str(ROOT/'Overhand_support_trial.step'))
+    pts,faces=support.tessellate(.025)
+    groups[0].append(np.array([list(v) for v in pts])[faces])
+    yield 'STEP_support',list(map(locator,groups))
     path=root/'Control/ros2/armothy_bringup/sim/armothy_ur_coaxial_6dof.xml'
     xml=ET.parse(path)
     tool=xml.find('.//body[@name="j7_tool"]')
@@ -62,7 +66,8 @@ def run():
     w.writerow(['model','distance','pitch','opening','stereo','all5','center5','sample_count'])
     targets=[(x,-88+y,0) for x in range(-10,11,2) for y in range(-10,11,2)]
     for name,(fixed,left,right) in models():
-        for d,a in [(200,35),(200,40),(200,45),(200,55),(200,60),(200,65),(200,70),(110,55),(110,65),(110,70)]:
+        for d,a in [(200,35),(200,40),(200,45),(200,55),(200,60),(200,65),(200,70),(200,90),(110,55),(110,65),(110,70)]:
+            if name=="STEP_support" and (d,a)!=(200,90):continue
             s,c=sin(radians(a)),cos(radians(a))
             eyes=[(x,-88+(d+z)*c-h*s,(d+z)*s+h*c) for x,h,z in
                   [(-21,0,0),(21,0,0),(0,12.866,11.6),(0,5.7,11.6),(0,-5.7,4.7434)]]
