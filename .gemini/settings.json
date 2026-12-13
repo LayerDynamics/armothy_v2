@@ -10,15 +10,16 @@
       "env": {
         "FUSION_MCP_URL": "http://127.0.0.1:27182/mcp",
         "PYTHONDONTWRITEBYTECODE": "1",
-        "TMPDIR": "/Users/ryanoboyle/armothy-v2/.armothy-runtime/tmp"
+        "TMPDIR": "/Users/ryanoboyle/armothy-v2/.armothy-runtime/tmp",
+        "TEMP": "/Users/ryanoboyle/armothy-v2/.armothy-runtime/tmp",
+        "TMP": "/Users/ryanoboyle/armothy-v2/.armothy-runtime/tmp",
+        "TMPPREFIX": "/Users/ryanoboyle/armothy-v2/.armothy-runtime/tmp/zsh"
       },
       "timeout": 240000
     },
     "konnect": {
       "command": "/Users/ryanoboyle/armothy-v2/.armothy-runtime/bin/konnect",
       "args": [
-        "--client",
-        "codex",
         "--config",
         "/Users/ryanoboyle/Library/Application Support/konnect/config.toml"
       ],

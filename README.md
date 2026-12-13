@@ -1,96 +1,101 @@
-# Armothy — UR-Style Coaxial 6-DOF Robot Arm
+# Armothy
 
-**Armothy** is a modular, 3D-printed **6-DOF UR-style coaxial robot arm + grooved rack-and-pinion parallel gripper** built around a zero-dollar on-hand motor fleet, 100% internal optical sensing, an ESP32 C++17 real-time motion core (`armothy-esp32-v4`), a Raspberry Pi 5 + React 3D web portal, and a native **macOS Apple Silicon (MuJoCo + LeRobot MPS)** simulation and policy-learning stack.
+A 3D-printed 6-DOF robot arm and parallel gripper built from spare 3D printer parts.
 
-![Armothy 6-DOF All-Internal Hero Render](Docs/media/armothy-6dof-hero.png)
+![Armothy 6-DOF Hero Render](Docs/media/armothy-6dof-hero-cutout.png)
 
-## Internal Packaging, Plinth Electronics & Gripper Detail
+Nothing is printed, wired, or powered up yet. The canonical Fusion v34 design contains the compact J3/J4 reorientation at the existing joint center and the serviceable J5 M8 steel-journal cartridge, with smooth cylindrical housings and no projecting fastening flanges. J5 passed 73 native poses and six sampled service-removal routes; the installed original J3 +135° / J4 +110° fold passed across all 84 printed instances. All six original output limits remain enabled. The J1/J2 release screen passed all 867 sampled poses with zero unresolved printed intersections. Current v34 print inputs are installed and checked: 67 STEP parts, 65 standalone F3D parts and the full assembly archive, totaling 84 printed pieces. Orca slicing is user-owned; the manifest is awaiting_user_slicing and existing Orca jobs are preserved. The simulation visuals also use saved v34 geometry (401 occurrences / 1,903 body meshes), with seven registration/coverage tests passing. CAD checks do not establish physical fit, switch operation, cable travel or powered load capacity.
 
-| Base Plinth Electronics Bay (Top Cutaway) | Base Plinth & Under-Mounted 24 V PSU (3D Cutaway) |
+## About the build
+
+I'm building this out of parts I already had from an old Ender 3 Pro and a few extra steppers (NEMA 17s, A4988 drivers, cheap H2010/LM393 optical sensors, stock endstops, a 24 V MeanWell PSU, an ESP32, and a Raspberry Pi 5) rather than buying servos or magnetic encoders. All the printed parts fit on a Bambu Lab P1S (256 × 256 × 256 mm).
+
+Every joint has its own printed coaxial planetary gearbox, 96-slot optical disk, two optical sensors, and an endstop inside the housing, with wires routed through hollow bores in the links. The electronics all fit in the base (Pi 5, ESP32, six A4988s, buck converters, cooling fan, and a custom KiCad carrier board) with the 24 V PSU bolted underneath.
+
+The ESP32 handles step timing in C++17 and watches a 1-second heartbeat from the Pi. The driver enable pins are split so if the Pi drops out or faults, the shoulder, elbow, and wrist pitch joints (J2–J4) stay powered and hold the arm up while the rest shut off. The Pi 5 runs the FastAPI backend, React 3D web UI, 6-DOF kinematics, J3–J6 encoders and switches, gripper, and two ADXL345 accelerometers.
+
+The same ESP32 C++ firmware also compiles to run on a Mac or Linux host against MuJoCo over a virtual serial port, so I can test the web UI, ROS 2 Jazzy, and LeRobot ACT training on Apple Silicon (MPS) before printing.
+
+| Base Plinth Electronics (Top Cutaway) | Plinth & Under-Mounted PSU (3D Cutaway) |
 | :---: | :---: |
-| ![Armothy Base Plinth Electronics Top Cutaway](Docs/media/armothy-plinth-electronics-top.png) | ![Armothy Base Plinth 3D Cutaway and MeanWell PSU](Docs/media/armothy-plinth-electronics-iso.png) |
+| ![Base Plinth Electronics Top Cutaway](Docs/media/armothy-plinth-electronics-top.png) | ![Base Plinth 3D Cutaway and MeanWell PSU](Docs/media/armothy-plinth-electronics-iso.png) |
 
-| Wrist & Grooved Parallel-Jaw Gripper | Full 6-DOF YZ Cross-Section (Internal Encoders, Switches & PSU) |
+| Wrist & Parallel-Jaw Gripper | Full 6-DOF Cross-Section |
 | :---: | :---: |
-| ![Armothy Wrist and Gripper Closeup](Docs/media/armothy-wrist-gripper-closeup.png) | ![Armothy YZ Cross-Section Showing Internal Encoders and Switches](Docs/media/armothy-6dof-yz-section.png) |
+| ![Wrist and Gripper Closeup](Docs/media/armothy-wrist-gripper-closeup.png) | ![Full 6-DOF YZ Cross-Section](Docs/media/armothy-6dof-yz-section.png) |
 
-## Hardware & Mechanical Architecture
+## Joints
 
-All six joints (`J1–J6`) and the parallel-jaw gripper use **100% internal sensing and routing**—zero external encoder brackets, zero exposed limit switches, and all 49 unique printed parts (`66` total pieces) fit within the `256 × 256 × 256 mm` Bambu Lab P1S build envelope.
+| Axis | Motor | Drive | Range |
+| --- | --- | --- | --- |
+| J1 (Base Yaw) | Creality 42-40 | 6:1 coaxial planetary | ±180° |
+| J2 (Shoulder Pitch) | StepperOnline 17HE15-1504S | 16:1 two-stage planetary (180 mm upper arm) | ±90° |
+| J3 (Elbow Pitch) | StepperOnline 17HE15-1504S | 12:1 two-stage planetary (180 mm forearm) | ±135° |
+| J4 (Wrist 1 Pitch) | StepperOnline 17HE15-1504S | 4:1 coaxial planetary | ±110° |
+| J5 (Wrist 2 Yaw) | Creality 42-34 | 4:1 planetary (slip-on hub over stock 2GT pulley) | ±180° |
+| J6 (Wrist 3 Roll) | Creality 42-34 | 1:1 direct (slip-on hub over stock 2GT pulley) | ±180° |
+| Gripper | 5 V 24BYJ-48 + ULN2003 | Rack-and-pinion parallel jaws | 0–40 mm |
 
-| Axis | Function | Motor | Reduction / Drive | Internal Sensing |
-| --- | --- | --- | --- | --- |
-| **J1** | Base Yaw (`Ø104 mm`, `±180°`) | Creality `42-40` | `6:1` coaxial planetary (`12T/24T/60T M1.0`), `19,200` µsteps/rev | Internal `Ø68 mm` 96-slot disk + `2× H2010/LM393` + Ender 3 home switch |
-| **J2** | Shoulder Pitch (`Ø90 mm`, `±90°`, `180 mm` upper arm) | StepperOnline `17HE15-1504S` | `16:1` two-stage coaxial planetary (`18T M1.25`), `51,200` µsteps/rev | Internal `Ø50 mm` 96-slot disk + `2× H2010/LM393` + Ender 3 home switch |
-| **J3** | Elbow Pitch (`Ø78 mm`, `±135°`, `180 mm` forearm) | StepperOnline `17HE15-1504S` | `12:1` two-stage coaxial planetary (`20T/30T M1.0`), `38,400` µsteps/rev | Internal `Ø40 mm` 96-slot disk + `2× H2010/LM393` + Ender 3 home switch |
-| **J4** | Wrist 1 Pitch (`Ø68 mm`, `±110°`) | StepperOnline `17HE15-1504S` | `4:1` coaxial planetary (`18T M1.0`), `12,800` µsteps/rev | Internal `Ø30 mm` 96-slot disk + `2× H2010/LM393` + Ender 3 home switch |
-| **J5** | Wrist 2 Yaw (`Ø66 mm`, `±180°`) | Creality `42-34` (intact 2GT pulley) | `4:1` slip-on printed GT2 hub, `12,800` µsteps/rev | Internal `Ø30 mm` 96-slot disk + `2× H2010/LM393` + Ender 3 home switch |
-| **J6** | Wrist 3 Tool Roll (`Ø64 mm`, `±180°`) | Creality `42-34` (intact 2GT pulley) | `1:1` direct slip-on GT2 hub, `3,200` µsteps/rev | Internal `Ø28 mm` 96-slot disk + `2× H2010/LM393` + Ender 3 home switch |
-| **Gripper** | Parallel Jaw (`Ø64 mm`, `0–40 mm` stroke) | `24BYJ-48` (`5 V` via `ULN2003` + LM2596 buck #1) | `12T M1.25` pinion (`43.46` half-steps/mm, `100 ms` auto-coil-off) | Internal `-Z` Ender 3 home switch inside `Gripper_Housing` |
+Pinouts, power rails, VREF setup, and the full BOM are in [Control/firmware/WIRING_AND_ARCHITECTURE.md](Control/firmware/WIRING_AND_ARCHITECTURE.md) and [Hardware/Electronics/ComponentList.md](Hardware/Electronics/ComponentList.md).
 
-- **Real-Time Safety (`armothy-esp32-v4`):** Split driver enables keep `PIN_EN_GRAVITY` (`GPIO 4`, covering `J2`, `J3`, `J4`) holding under `FAULT_HOLD` so the arm never drops under gravity, while `PIN_EN_OTHER` (`GPIO 23`) de-energizes non-gravity axes.
-- **Compute & Plinth Electronics:** **ESP32 DevKit (38-pin)** real-time motion MCU + **Raspberry Pi 5 (8 GB)** host seated inside the base plinth, MeanWell `24 V` PSU bolted underneath `Base_Bottom_Plate` (cleared by `34 mm` foot rails), `2× LM2596` buck converters (`5.00 V` gripper rail + `3.30 V` dedicated logic rail), `6× A4988` drivers with a `4010` cooling fan, `ULN2003`, and `2× ADXL345` accelerometers (`0x53` base, `0x1D` upper arm).
-- **3D Printing:** Bambu Lab P1S baseline (`0.4 mm` nozzle, matte black / matte yellow filament plates), tracked across `49` standalone `.step` parts (`66` pieces) in [CAD/fusion_print_map.json](CAD/fusion_print_map.json) and [Print/Orca/manifest.json](Print/Orca/manifest.json).
-- **Build Status:** CAD, firmware, kinematics, and MuJoCo/web-portal simulation are verified on host; physical parts have not yet been printed, wired, or powered.
+## Repo layout
 
-## Repository Layout
-
-| Path | Description |
+| Path | Contents |
 | --- | --- |
-| [CAD/UR_Coaxial/](CAD/UR_Coaxial/) | Canonical Fusion assembly (`Armothy_UR_Coaxial_Modular_Full_6DOF.f3d`) and `49` standalone modular `.f3d`/`.step` parts across `parts/{base_j1,j2_shoulder,j3_elbow,j4_j5_j6_wrist,gripper,hardware}/` |
-| [CAD/fusion_print_map.json](CAD/fusion_print_map.json) & [Print/Orca/manifest.json](Print/Orca/manifest.json) | Synced Bambu P1S print manifests grouped into 3 color-coded filament plates (`66` printed pieces) |
-| [Hardware/Electronics/](Hardware/Electronics/) | Electronics BOM (`ComponentList.md`) and KiCad carrier board project (`PCB/armothy_carrier/`) |
-| [Control/esp32/](Control/esp32/) | Shared C++17 `armothy-esp32-v4` motion core (`include/armothy_core.hpp`: `MOVE_ALL`, `GRIP`, `GRIP_ZERO`, gravity-safe `FAULT_HOLD`) and PlatformIO firmware (`src/main.cpp`) |
-| [Control/firmware/](Control/firmware/) | Pi 5 joint configs, 6-DOF FK/IK (`kinematics.py`), Pi 5 GPIO encoder/switch/gripper driver (`pi5_gpio.py`), trajectory planner, safety supervisor, `ESP32` serial bridge, wiring guide, and `commission.py` CLI |
-| [Control/sim/](Control/sim/) | Compiled C++17 + MuJoCo POSIX PTY simulator (`run_sil.py` with `--model j1_j2`, `--model ur6dof`, `--model workbench`), interactive teleop/recorder (`teleop_record.py`), and policy evaluator (`eval_policy.py`) |
-| [Control/learning/](Control/learning/) | Apple Silicon MPS training script (`train_act.sh`) for LeRobot ACT policies on recorded MuJoCo episodes |
-| [Control/web-portal/](Control/web-portal/) | LAN controller: FastAPI + 20 Hz WebSocket backend (`MOVE_ALL`, `GRIP`, `GRIP_ZERO`, `ARMOTHY_PI5_GPIO` integration) and React + `@react-three/fiber` matte-black/matte-yellow 6-DOF 3D twin |
-| [Control/ros2/](Control/ros2/) | ROS 2 Jazzy `armothy_bringup` package (`armothy_ur_coaxial_6dof.urdf.xacro`, `armothy_ur_coaxial_6dof.xml`, `armothy_workbench.xml`, Gazebo Harmonic & RViz2 configs) |
-| [tools/](tools/) | Spec sync (`sync_specs.py`), control/sim verification (`verify_control.py`), CAD/manifest validation (`check_current.py`), and Raspberry Pi 5 rsync deployment (`deploy-pi.sh`) |
-| [Docs/media/](Docs/media/) | Current 6-DOF Fusion studio & cutout hero renders, plinth electronics cutaways, wrist/gripper close-up, and full YZ cross-section |
+| [CAD/UR_Coaxial/](CAD/UR_Coaxial/) | Saved/reopened v31 Fusion archive and 62 native STEP inputs (79 copies); awaiting user-owned slicing, with the mechanical findings above still open |
+| [CAD/fusion_print_map.json](CAD/fusion_print_map.json) & [Print/Orca/manifest.json](Print/Orca/manifest.json) | Bambu P1S print manifests across 3 filament plates |
+| [Hardware/Electronics/](Hardware/Electronics/) | BOM and custom KiCad carrier board ([PCB/armothy_carrier/](Hardware/Electronics/PCB/armothy_carrier/)) |
+| [Control/esp32/](Control/esp32/) | C++17 firmware core (`armothy_core.hpp`) and PlatformIO ESP32 project (`armothy-esp32-v4`) |
+| [Control/firmware/](Control/firmware/) | Pi 5 GPIO driver, 6-DOF FK/IK, ESP32 serial bridge, wiring guide, and commissioning CLI |
+| [Control/sim/](Control/sim/) | C++17 + MuJoCo PTY simulator (`run_sil.py`), teleop/dataset recorder, and policy evaluator |
+| [Control/learning/](Control/learning/) | Apple Silicon (MPS) LeRobot ACT training script |
+| [Control/web-portal/](Control/web-portal/) | FastAPI backend and React Three Fiber 3D web UI |
+| [Control/ros2/](Control/ros2/) | ROS 2 Jazzy `armothy_bringup` package (URDF, MuJoCo XMLs, Gazebo/RViz configs) |
+| [tools/](tools/) | Spec sync, verification scripts, CAD manifest check, and Pi 5 rsync deploy |
+| [Docs/media/](Docs/media/) | CAD renders, motion GIFs, cross-sections, and carrier PCB renders |
 
-## Quick Start
+## Running it
 
-### 1. Live 6-DOF Web Portal + Compiled C++17 Firmware + MuJoCo Simulator (macOS / Linux)
-No physical hardware is required—the simulator compiles the exact C++17 ESP32 core (`armothy_core.hpp`) and couples it to MuJoCo behind a real POSIX serial PTY (`/dev/ttysXXX`).
+### Web UI + ESP32 firmware + MuJoCo simulator
+
+This compiles the ESP32 C++17 code and connects it to MuJoCo over a virtual serial port (`/dev/ttysXXX`):
 
 ```bash
-# Terminal 1 — start the compiled C++17 firmware + 6-DOF MuJoCo workbench simulator
+# Terminal 1: firmware + MuJoCo workbench sim
 python3 Control/sim/run_sil.py --physics mujoco --model workbench
 
-# Terminal 2 — start the FastAPI backend (serves API/WS and the built React 6-DOF 3D UI)
+# Terminal 2: FastAPI backend + built React UI
 cd Control/web-portal/backend
 ARMOTHY_PORT=/dev/ttysXXX ARMOTHY_AUTOCONNECT=1 uvicorn app:app --host 0.0.0.0 --port 8080
 ```
 
-Open **http://localhost:8080**, click **Take Control → Home ALL**, and drive all 6 joints (`J1–J6`) plus the `0–40 mm` parallel-jaw gripper under `9.81 m/s²` gravity.
+Go to `http://localhost:8080`, click **Take Control → Home ALL**, and you can move all six joints and the gripper under gravity.
 
-### 2. macOS Apple Silicon (M4 Pro / MPS) Teleop, Dataset Recording & LeRobot ACT Training
-Armothy's workbench scene (`Control/ros2/armothy_bringup/sim/armothy_workbench.xml`) provides a tabletop with 3 colored vials, a target tray, and 3 cameras (`hero_cam`, `overhead_cam`, `wrist_cam`) for native Apple Silicon simulation and imitation learning—no NVIDIA GPU or Isaac Sim required.
+### Teleop & LeRobot training (macOS Apple Silicon)
+
+The workbench scene (`Control/ros2/armothy_bringup/sim/armothy_workbench.xml`) has a tabletop, colored vials, a tray, and three cameras (`hero_cam`, `overhead_cam`, `wrist_cam`):
 
 ```bash
-# Record scripted or keyboard teleop episodes + render a MuJoCo preview GIF natively on macOS
+# Record teleop episodes and save a preview GIF
 mjpython Control/sim/teleop_record.py --demo-gif
 
-# Train an ACT policy on Apple Silicon Metal (MPS) via LeRobot
+# Train an ACT policy on Apple Silicon (MPS)
 bash Control/learning/train_act.sh
 
-# Evaluate a trained policy closed-loop through the real C++17 firmware + MuJoCo plant
+# Run a trained checkpoint closed-loop through the C++17 firmware + MuJoCo
 mjpython Control/sim/eval_policy.py --checkpoint outputs/train/armothy_act/checkpoints/last/pretrained_model
 ```
 
-### 3. Run the Full Verification Suite
+### Local checks
+
 ```bash
 python3 tools/sync_specs.py
 python3 tools/verify_control.py
 python3 tools/check_current.py
 ```
 
-### 4. Deploy to Physical Hardware (ESP32 + Raspberry Pi 5)
-1. **Flash ESP32:** Open [Control/esp32/](Control/esp32/) in PlatformIO and flash to a 38-pin ESP32 DevKit (`460800` baud). Wire the `6× A4988` drivers, `ULN2003` gripper driver (`5.00 V` from LM2596 buck #1), `3.30 V` dedicated logic rail (LM2596 buck #2), internal `H2010/LM393` optical interrupters, and Ender 3 home switches per [Control/firmware/WIRING_AND_ARCHITECTURE.md](Control/firmware/WIRING_AND_ARCHITECTURE.md). Verify MeanWell `115V/230V` selection, buck output voltages under no load, `H2010/LM393` `OUT <= 3.3 V`, and A4988 `VREF` before connecting motors.
-2. **Sync to Raspberry Pi 5:** Preview and apply the root-owned rsync deploy via `tools/deploy-pi.sh --check` and `tools/deploy-pi.sh --apply`.
-3. **Bench Commission:** Run `python3 Control/firmware/commission.py --port /dev/ttyUSB0 home ALL`.
-4. **Run LAN Web Portal on Pi 5:** Install [Control/web-portal/deploy/armothy-portal.service](Control/web-portal/deploy/armothy-portal.service) (`ARMOTHY_PI5_GPIO=1`) to serve the 3D controller at `http://<pi-ip>:8080` on boot.
+### Hardware setup (ESP32 + Pi 5)
 
-## CAD & Printing Workflow
-The canonical Fusion 360 assembly is **`Armothy - UR Coaxial 6-DOF All-Internal Complete`** in project `armothy_v2`, mirrored locally at [CAD/UR_Coaxial/Armothy_UR_Coaxial_Modular_Full_6DOF.f3d](CAD/UR_Coaxial/Armothy_UR_Coaxial_Modular_Full_6DOF.f3d). All `49` standalone `.step` parts (`66` total printed pieces) are mapped in [CAD/fusion_print_map.json](CAD/fusion_print_map.json) and [Print/Orca/manifest.json](Print/Orca/manifest.json) for batch slicing on a Bambu Lab P1S.
+1. Flash [Control/esp32/](Control/esp32/) to a 38-pin ESP32 DevKit in PlatformIO and wire the plinth following [Control/firmware/WIRING_AND_ARCHITECTURE.md](Control/firmware/WIRING_AND_ARCHITECTURE.md). Check the buck voltages, optical sensor levels, and A4988 VREF before plugging in motors.
+2. Build the portal with `cd Control/web-portal/frontend && npm run build`, then run `tools/deploy-pi.sh --check-local` to verify build freshness and dependency inputs without contacting the Pi. Preview deployment with `tools/deploy-pi.sh --check`, then apply with `tools/deploy-pi.sh --apply`. Apply deletes obsolete application files, preserves excluded backend data and the Pi virtualenv, installs the backend/Pi requirements, checks Python dependency consistency, restarts `armothy-portal.service`, and waits for API readiness. Workstation `tools/`, `Hardware/`, CAD, print files and audit checklists are excluded. For first-time provisioning use `--apply --setup`; the local setup script is streamed over SSH, so `tools/` is not copied to the Pi. `ARMOTHY_PI_ROOT` must be a non-root absolute path without shell metacharacters or dot segments. A dry-run never installs dependencies or restarts the service.
+3. Run `python3 Control/firmware/commission.py --port /dev/ttyUSB0 home ALL` on the bench, or install [armothy-portal.service](Control/web-portal/deploy/armothy-portal.service) to start the web UI on boot.

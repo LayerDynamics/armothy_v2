@@ -28,17 +28,12 @@ tool_timeout_sec = 240
 FUSION_MCP_URL = "http://127.0.0.1:27182/mcp"
 PYTHONDONTWRITEBYTECODE = "1"
 TMPDIR = "/Users/ryanoboyle/armothy-v2/.armothy-runtime/tmp"
+TEMP = "/Users/ryanoboyle/armothy-v2/.armothy-runtime/tmp"
+TMP = "/Users/ryanoboyle/armothy-v2/.armothy-runtime/tmp"
+TMPPREFIX = "/Users/ryanoboyle/armothy-v2/.armothy-runtime/tmp/zsh"
 # END ARMOTHY MANAGED CONFIG
 
-# BEGIN ARMOTHY TOOLKIT CONFIG
-[mcp_servers.stltosolid]
-command = "/Users/ryanoboyle/armothy-v2/.armothy-runtime/venv/bin/python"
-args = ["-B", "/Users/ryanoboyle/armothy-v2/plugins/armothy/stltosolid_launch.py"]
-cwd = "/Users/ryanoboyle/armothy-v2"
-enabled = true
-startup_timeout_sec = 60
-tool_timeout_sec = 300
-
+# BEGIN ARMOTHY PCB CONFIG
 [mcp_servers.konnect]
 command = "/Users/ryanoboyle/armothy-v2/.armothy-runtime/bin/konnect"
 args = ["--client", "codex", "--config", "/Users/ryanoboyle/Library/Application Support/konnect/config.toml"]
@@ -57,4 +52,4 @@ tool_timeout_sec = 120
 
 [mcp_servers.kicad-mcp.env]
 KICAD_CLI_PATH = "/Applications/KiCad/KiCad.app/Contents/MacOS/kicad-cli"
-# END ARMOTHY TOOLKIT CONFIG
+# END ARMOTHY PCB CONFIG
